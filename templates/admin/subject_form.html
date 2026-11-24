@@ -1,0 +1,49 @@
+{% extends "admin/admin_base.html" %}
+
+{% block title %}{{ "Edit" if subject else "Add" }} Subject{% endblock %}
+
+{% block admin_content %}
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <div class="card shadow-sm">
+      <div class="card-header bg-white py-3">
+        <h5 class="fw-bold mb-0">{{ "Edit" if subject else "Add" }} Subject</h5>
+      </div>
+      <div class="card-body p-4">
+        <form method="post">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Subject Code</label>
+            <input name="code" class="form-control" placeholder="e.g. CS101" value="{{ subject.code if subject else '' }}" required autofocus>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Subject Name</label>
+            <input name="name" class="form-control" placeholder="e.g. Object Oriented Programming" value="{{ subject.name if subject else '' }}" required>
+          </div>
+
+          <div class="mb-4">
+            <label class="form-label fw-semibold">Assigned Teacher</label>
+            <select name="teacher_id" class="form-select">
+              <option value="">-- Unassigned --</option>
+              {% for t in teachers %}
+                <option value="{{ t.id }}" {{ "selected" if subject and subject.teacher_id == t.id }}>
+                  {{ t.full_name }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center">
+            <a href="/admin/subjects" class="btn btn-outline-secondary">
+              <i class="bi bi-arrow-left me-1"></i> Back
+            </a>
+            <button type="submit" class="btn btn-primary px-4">
+              <i class="bi bi-check2-circle me-1"></i> Save Subject
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
