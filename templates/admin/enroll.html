@@ -1,0 +1,53 @@
+{% extends "admin/admin_base.html" %}
+
+{% block title %}Enroll Students - {{ subject.code }}{% endblock %}
+
+{% block admin_content %}
+<div class="row justify-content-center">
+  <div class="col-md-9 col-lg-8">
+    <div class="card shadow-sm">
+      <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <div>
+          <h5 class="fw-bold mb-0">Enroll Students</h5>
+          <small class="text-muted">{{ subject.code }} - {{ subject.name }}</small>
+        </div>
+        <a href="/admin/subjects" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-arrow-left me-1"></i> Back to Subjects
+        </a>
+      </div>
+
+      <div class="card-body p-4">
+        <form method="post">
+          <p class="text-muted small">Select the students who are enrolled in this course:</p>
+
+          <div class="list-group mb-4" style="max-height: 400px; overflow-y: auto;">
+            {% for st in students %}
+              <label class="list-group-item d-flex align-items-center gap-3">
+                <input class="form-check-input flex-shrink-0" type="checkbox" name="student_ids" value="{{ st.id }}"
+                       {{ "checked" if st.id in enrolled }}>
+                <div>
+                  <div class="fw-semibold">{{ st.full_name }}</div>
+                  <small class="text-muted">Roll No / Username: {{ st.username }}</small>
+                </div>
+              </label>
+            {% else %}
+              <div class="text-center py-4 text-muted">
+                <i class="bi bi-people fs-2 d-block mb-2"></i>
+                No active students found in the database.
+                <br>
+                <a href="/admin/users/student/add" class="btn btn-sm btn-primary mt-2">Add Students First</a>
+              </div>
+            {% endfor %}
+          </div>
+
+          {% if students %}
+            <button type="submit" class="btn btn-primary px-4">
+              <i class="bi bi-check2-circle me-1"></i> Save Enrollment
+            </button>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
