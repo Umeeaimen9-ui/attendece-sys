@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In - Attendance System{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center" style="min-height: 75vh;">
+  <div class="col-11 col-sm-9 col-md-6 col-lg-4">
+    <div class="card shadow-sm p-3">
+      <div class="card-body">
+        <div class="text-center mb-4">
+          <div class="bg-primary text-white d-inline-flex p-3 rounded-circle mb-2">
+            <i class="bi bi-person-badge fs-2"></i>
+          </div>
+          <h4 class="fw-bold mb-1">Attendance System</h4>
+          <p class="text-muted small">Sign in with your assigned credentials</p>
+        </div>
+
+        <form method="post" action="/login">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Username / Roll No</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-person"></i></span>
+              <input name="username" class="form-control" placeholder="e.g. admin or 2024-CS-01" required autofocus>
+            </div>
+          </div>
+
+          <div class="mb-4">
+            <label class="form-label fw-semibold">Password</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-lock"></i></span>
+              <input name="password" type="password" class="form-control" placeholder="Enter password" required>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold shadow-sm">
+            <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+          </button>
+        </form>
+
+        <div class="mt-4 pt-3 border-top text-center text-muted small">
+          Face Attendance & Management Portal
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

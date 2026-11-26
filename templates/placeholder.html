@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}{{ role_name }} Portal (Coming Soon){% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-5">
+  <div class="col-md-7">
+    <div class="card shadow-sm text-center p-4">
+      <div class="card-body">
+        <div class="text-warning mb-3">
+          <i class="bi bi-tools display-4"></i>
+        </div>
+        <h3 class="fw-bold mb-2">{{ role_name }} Portal</h3>
+        <p class="text-muted">Welcome, <strong>{{ session.full_name }}</strong> ({{ session.username }})!</p>
+        <div class="alert alert-info text-start my-4">
+          <h6 class="fw-bold"><i class="bi bi-info-circle me-1"></i> Module Status:</h6>
+          <p class="mb-1">Authentication and session handoff are working successfully.</p>
+          <p class="mb-0">This portal will be provided by: <strong>{{ assigned_member }}</strong>.</p>
+        </div>
+        <a href="/logout" class="btn btn-outline-secondary">
+          <i class="bi bi-box-arrow-right me-1"></i> Logout
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
