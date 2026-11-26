@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}Face Recognition Attendance{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h3 class="mb-0"><i class="bi bi-camera me-2"></i>Face Recognition Attendance</h3>
+  <div class="d-flex gap-2">
+    {% if session.get("role") in ("admin", "teacher") %}
+      <a href="/face/register" class="btn btn-outline-primary btn-sm">Register Faces</a>
+    {% endif %}
+    <a href="/" class="btn btn-outline-secondary btn-sm">Back to Dashboard</a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card shadow-sm">
+      <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Live Webcam Scanner</h5>
+        <span id="scannerStatus" class="badge bg-secondary">Idle</span>
+      </div>
+      <div class="card-body">
+        <div class="row g-2 mb-3 align-items-end">
+          <div class="col-md-7">
+            <label for="subjectSelect" class="form-label fw-semibold">Select Subject</label>
+            <select id="subjectSelect" class="form-select">
+              <option value="">-- Choose Subject --</option>
+              {% for sub in subjects %}
+                <option value="{{ sub.id }}" {% if selected_subject_id == sub.id %}selected{% endif %}>
+                  {{ sub.code }} - {{ sub.name }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-5 d-flex gap-2">
+            <button id="startScanBtn" class="btn btn-primary flex-grow-1" type="button">Start Scanner</button>
+            <button id="stopScanBtn" class="btn btn-outline-danger" type="button" disabled>Stop</button>
+          </div>
+        </div>
+
+        <div class="position-relative bg-dark rounded overflow-hidden" style="aspect-ratio: 4/3;">
+          <video id="video" autoplay playsinline muted class="w-100 h-100 object-fit-cover"></video>
+          <canvas id="overlayCanvas" class="position-absolute top-0 start-0 w-100 h-100"></canvas>
+        </div>
+
+        <div id="feedbackBanner" class="alert alert-secondary mt-3 mb-0">
+          Select a subject and click <strong>Start Scanner</strong>.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-primary text-white">
+        <h5 class="mb-0">Today's Recognition Log</h5>
+      </div>
+      <div class="card-body p-0">
+        <ul id="logList" class="list-group list-group-flush">
+          <li class="list-group-item text-muted text-center py-4" id="emptyLogMsg">
+            No faces recognized in this session yet.
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<canvas id="sendCanvas" class="d-none"></canvas>
+
+<script>
+const video = document.getElementById("video");
+const overlayCanvas = document.getElementById("overlayCanvas");
+const sendCanvas = document.getElementById("sendCanvas");
+const subjectSelect = document.getElementById("subjectSelect");
+const startScanBtn = document.getElementById("startScanBtn");
+const stopScanBtn = document.getElementById("stopScanBtn");
+const scannerStatus = document.getElementById("scannerStatus");
+const feedbackBanner = document.getElementById("feedbackBanner");
+const logList = document.getElementById("logList");
+
+let stream = null;
+let scanInterval = null;
+let isProcessing = false;
+const loggedKeys = new Set();
+
+function setFeedback(text, alertType, badgeText, badgeType) {
+  feedbackBanner.className = `alert alert-${alertType} mt-3 mb-0`;
+  feedbackBanner.textContent = text;
+  if (badgeText) {
+    scannerStatus.className = `badge bg-${badgeType}`;
+    scannerStatus.textContent = badgeText;
+  }
+}
+
+function drawBox(box, label, color) {
+  overlayCanvas.width = video.videoWidth || 640;
+  overlayCanvas.height = video.videoHeight || 480;
+  const ctx = overlayCanvas.getContext("2d");
+  ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+  if (!box) return;
+  const width = box.right - box.left;
+  const height = box.bottom - box.top;
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(box.left, box.top, width, height);
+
+  ctx.fillStyle = color;
+  ctx.fillRect(box.left, Math.max(0, box.top - 28), Math.max(width, 180), 28);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 14px sans-serif";
+  ctx.fillText(label, box.left + 6, Math.max(18, box.top - 8));
+}
+
+function appendLog(name, rollNo, statusText, badgeClass) {
+  const key = `${rollNo}-${statusText}`;
+  if (loggedKeys.has(key)) return;
+  loggedKeys.add(key);
+
+  const emptyMsg = document.getElementById("emptyLogMsg");
+  if (emptyMsg) emptyMsg.remove();
+
+  const li = document.createElement("li");
+  li.className = "list-group-item d-flex justify-content-between align-items-center";
+  li.innerHTML = `
+    <div>
+      <strong>${name}</strong><br>
+      <small class="text-muted">${rollNo} &bull; ${new Date().toLocaleTimeString()}</small>
+    </div>
+    <span class="badge bg-${badgeClass}">${statusText}</span>
+  `;
+  logList.prepend(li);
+}
+
+async function scanFrame() {
+  if (isProcessing || !stream || !video.videoWidth) return;
+  const subjectId = subjectSelect.value;
+  if (!subjectId) return;
+
+  isProcessing = true;
+  sendCanvas.width = video.videoWidth;
+  sendCanvas.height = video.videoHeight;
+  sendCanvas.getContext("2d").drawImage(video, 0, 0, sendCanvas.width, sendCanvas.height);
+  const imageData = sendCanvas.toDataURL("image/jpeg", 0.8);
+
+  try {
+    const res = await fetch("/face/api/recognize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subject_id: subjectId, image: imageData })
+    });
+    const data = await res.json();
+
+    if (data.status === "marked") {
+      drawBox(data.box, `${data.student_name} (${data.confidence}%)`, "#198754");
+      setFeedback(data.message, "success", "Marked", "success");
+      appendLog(data.student_name, data.roll_no, "Marked", "success");
+    } else if (data.status === "already_marked") {
+      drawBox(data.box, `${data.student_name} (Already Marked)`, "#0dcaf0");
+      setFeedback(data.message, "info", "Already Marked", "info");
+      appendLog(data.student_name, data.roll_no, "Already Marked", "info");
+    } else if (data.status === "not_enrolled") {
+      drawBox(data.box, `${data.student_name} (Not Enrolled)`, "#ffc107");
+      setFeedback(data.message, "warning", "Not Enrolled", "warning");
+    } else if (data.found) {
+      drawBox(data.box, "Unknown Face", "#dc3545");
+      setFeedback(data.message, "danger", "Unknown", "danger");
+    } else {
+      drawBox(null);
+      setFeedback("Scanning for face...", "secondary", "Scanning", "primary");
+    }
+  } catch (err) {
+    setFeedback("Connection error: " + err.message, "danger", "Error", "danger");
+  } finally {
+    isProcessing = false;
+  }
+}
+
+startScanBtn.addEventListener("click", async () => {
+  if (!subjectSelect.value) {
+    setFeedback("Please select a subject first.", "warning", "Idle", "secondary");
+    return;
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+    video.srcObject = stream;
+    startScanBtn.disabled = true;
+    stopScanBtn.disabled = false;
+    subjectSelect.disabled = true;
+    setFeedback("Camera active. Look at the camera...", "primary", "Scanning", "primary");
+    scanInterval = setInterval(scanFrame, 1000);
+  } catch (err) {
+    setFeedback("Camera access denied: " + err.message, "danger", "Error", "danger");
+  }
+});
+
+stopScanBtn.addEventListener("click", () => {
+  if (scanInterval) clearInterval(scanInterval);
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null;
+  video.srcObject = null;
+  drawBox(null);
+  startScanBtn.disabled = false;
+  stopScanBtn.disabled = true;
+  subjectSelect.disabled = false;
+  setFeedback("Scanner stopped.", "secondary", "Stopped", "secondary");
+});
+</script>
+{% endblock %}
