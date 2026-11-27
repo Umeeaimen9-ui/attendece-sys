@@ -17,9 +17,96 @@
       border: none;
       border-radius: 0.75rem;
     }
+    .navbar-main {
+      background: linear-gradient(90deg, #1e293b 0%, #0f172a 100%);
+    }
   </style>
 </head>
 <body>
+  {% if session.get("user_id") %}
+  <nav class="navbar navbar-expand-lg navbar-dark navbar-main shadow-sm sticky-top">
+    <div class="container">
+      <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="/">
+        <i class="bi bi-person-bounding-box text-info"></i>
+        <span>Smart Attendance</span>
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="mainNavbar">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+          {% set nav_role = session.get("role") %}
+          {% if nav_role == "student" %}
+            <li class="nav-item">
+              <a class="nav-link {{ 'active fw-semibold' if request.path == '/student/' }}" href="/student/">
+                <i class="bi bi-speedometer2 me-1"></i>Dashboard
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link {{ 'active fw-semibold' if request.path == '/student/history' }}" href="/student/history">
+                <i class="bi bi-clock-history me-1"></i>History
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link {{ 'active fw-semibold' if request.path == '/student/mark-attendance' }}" href="/student/mark-attendance">
+                <i class="bi bi-camera-video me-1"></i>Mark Attendance
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link {{ 'active fw-semibold' if request.path.startswith('/face/attendance') }}" href="/face/attendance">
+                <i class="bi bi-upc-scan me-1"></i>Face Scanner
+              </a>
+            </li>
+          {% elif nav_role == "teacher" %}
+            <li class="nav-item">
+              <a class="nav-link {{ 'active fw-semibold' if request.path == '/teacher/' }}" href="/teacher/">
+                <i class="bi bi-speedometer2 me-1"></i>Dashboard
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link {{ 'active fw-semibold' if request.path == '/face/register' }}" href="/face/register">
+                <i class="bi bi-person-plus me-1"></i>Register Face
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link {{ 'active fw-semibold' if request.path.startswith('/face/attendance') }}" href="/face/attendance">
+                <i class="bi bi-camera-video me-1"></i>Take Attendance
+              </a>
+            </li>
+          {% elif nav_role == "admin" %}
+            <li class="nav-item">
+              <a class="nav-link {{ 'active fw-semibold' if request.path.startswith('/admin') }}" href="/admin/">
+                <i class="bi bi-shield-lock me-1"></i>Admin Panel
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link {{ 'active fw-semibold' if request.path == '/face/register' }}" href="/face/register">
+                <i class="bi bi-person-plus me-1"></i>Register Face
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link {{ 'active fw-semibold' if request.path.startswith('/face/attendance') }}" href="/face/attendance">
+                <i class="bi bi-camera-video me-1"></i>Face Attendance
+              </a>
+            </li>
+          {% endif %}
+        </ul>
+
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-info text-dark text-capitalize">{{ session.get("role", "user") }}</span>
+          <span class="text-light small me-2">
+            <i class="bi bi-person-circle me-1"></i>{{ session.get("full_name", "User") }}
+          </span>
+          <a class="btn btn-outline-light btn-sm" href="/logout">
+            <i class="bi bi-box-arrow-right me-1"></i>Logout
+          </a>
+        </div>
+      </div>
+    </div>
+  </nav>
+  {% endif %}
+
   <div class="container py-4">
     <!-- Flashed message notifications -->
     {% with messages = get_flashed_messages(with_categories=true) %}

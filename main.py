@@ -6,6 +6,7 @@ from authentication.auth_routes import auth_bp, ROLE_HOME
 from authentication.decorators import role_required
 from admin.admin_routes import admin_bp
 from face_module.face_routes import face_bp
+from student.student_routes import student_bp
 
 
 def create_app():
@@ -19,7 +20,7 @@ def create_app():
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(face_bp)
-    
+    app.register_blueprint(student_bp, url_prefix="/student")
 
     # Root route: sends logged-in user to their role portal, or guest to login
     @app.route("/")
@@ -29,7 +30,7 @@ def create_app():
             return redirect(ROLE_HOME[role])
         return redirect("/login")
 
-    # Helpful placeholder routes for Members 3 & 4 while they develop their modules:
+    # Placeholder route for Member 3 while Teacher module is pending:
     @app.route("/teacher/")
     @role_required("teacher")
     def teacher_home():
@@ -37,15 +38,6 @@ def create_app():
             "placeholder.html",
             role_name="Teacher",
             assigned_member="Member 3 (Attendance Records & Excel Export)"
-        )
-
-    @app.route("/student/")
-    @role_required("student")
-    def student_home():
-        return render_template(
-            "placeholder.html",
-            role_name="Student",
-            assigned_member="Member 4 (Student Portal & Attendance Dashboard)"
         )
 
     return app
