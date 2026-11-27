@@ -5,6 +5,7 @@ from database.db import init_db
 from authentication.auth_routes import auth_bp, ROLE_HOME
 from authentication.decorators import role_required
 from admin.admin_routes import admin_bp
+from face_module.face_routes import face_bp
 
 
 def create_app():
@@ -17,6 +18,8 @@ def create_app():
     # Register blueprints
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp, url_prefix="/admin")
+    app.register_blueprint(face_bp)
+    
 
     # Root route: sends logged-in user to their role portal, or guest to login
     @app.route("/")
