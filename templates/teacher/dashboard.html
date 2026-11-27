@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Teacher Dashboard{% endblock %}
+
+{% block content %}
+{% include "teacher/_nav.html" %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h2 class="fw-bold mb-1">My Assigned Subjects</h2>
+    <p class="text-muted mb-0">Date: {{ today }}</p>
+  </div>
+  <span class="badge bg-secondary fs-6">Role: Teacher</span>
+</div>
+
+{% if not subjects %}
+  <div class="alert alert-info">
+    <i class="bi bi-info-circle me-2"></i>No subjects have been assigned to you yet. Ask an Admin to assign subjects in the Admin Panel.
+  </div>
+{% else %}
+  <div class="row g-4">
+    {% for s in subjects %}
+      <div class="col-md-6 col-lg-4">
+        <div class="card h-100 shadow-sm border-0">
+          <div class="card-body d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <span class="badge bg-primary-subtle text-primary fw-semibold">{{ s.code }}</span>
+              <span class="text-muted small">{{ s.student_count }} enrolled</span>
+            </div>
+            <h5 class="card-title fw-bold mb-3">{{ s.name }}</h5>
+            <p class="text-muted small mb-4">
+              Present today: <strong>{{ s.present_today }}</strong> / {{ s.student_count }}
+            </p>
+            <div class="mt-auto d-grid gap-2">
+              <a href="/face/attendance?subject_id={{ s.id }}" class="btn btn-primary btn-sm">
+                <i class="bi bi-camera-video me-1"></i>Start Face Attendance
+              </a>
+              <a href="{{ url_for('teacher.view_attendance', subject_id=s.id, date=today) }}"
+                 class="btn btn-outline-dark btn-sm">
+                <i class="bi bi-table me-1"></i>View / Edit Attendance
+              </a>
+              <a href="{{ url_for('teacher.export_excel', subject_id=s.id, date=today) }}"
+                 class="btn btn-outline-success btn-sm">
+                <i class="bi bi-file-earmark-excel me-1"></i>Export Today's Excel
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}
