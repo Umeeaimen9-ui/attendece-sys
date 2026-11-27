@@ -133,7 +133,7 @@ def _validate_mark_form(teacher_id):
     else:
         enroll_sql = """
             SELECT 1 FROM enrollments
-            WHERE student_id = ? AND subject_id = ?
+            WHERE student_id = ? AND sPYTESTubject_id = ?
         """
         if not query(enroll_sql, (student_id, subject_id), one=True):
             error = "Student is not enrolled in this subject."
