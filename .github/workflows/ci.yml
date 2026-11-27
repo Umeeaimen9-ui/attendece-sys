@@ -1,0 +1,33 @@
+name: Test Attendance System
+
+on:
+  push:
+    branches: [ "main", "development", "minahil_dev" ]
+  pull_request:
+    branches: [ "main", "development" ]
+
+jobs:
+  run-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Download project code
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      # 2. Setup Python on GitHub
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # 3. Install packages
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest flask werkzeug
+
+      # 4. Run your 17 pytest tests
+      - name: Run Pytest
+        run: |
+          pytest -v
