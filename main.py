@@ -1,46 +1,41 @@
+"""Main application entry point for the attendance system."""
+
 import os
-from flask import Flask, redirect, render_template, session
+from flask import Flask, redirect, session
 
 from database.db import init_db
 from authentication.auth_routes import auth_bp, ROLE_HOME
-from authentication.decorators import role_required
 from admin.admin_routes import admin_bp
 from face_module.face_routes import face_bp
 from student.student_routes import student_bp
+from teacher.teacher_routes import teacher_bp
 
 
 def create_app():
-    app = Flask(__name__)
-    app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-change-in-production-12345")
+    """Create and configure the Flask application."""
+    flask_app = Flask(__name__)
+    default_key = "dev-secret-change-in-production-12345"
+    flask_app.secret_key = os.environ.get("SECRET_KEY", default_key)
 
     # Initialize all database tables on start
     init_db()
 
     # Register blueprints
-    app.register_blueprint(auth_bp)
-    app.register_blueprint(admin_bp, url_prefix="/admin")
-    app.register_blueprint(face_bp)
-    app.register_blueprint(student_bp, url_prefix="/student")
+    flask_app.register_blueprint(auth_bp)
+    flask_app.register_blueprint(admin_bp, url_prefix="/admin")
+    flask_app.register_blueprint(face_bp)
+    flask_app.register_blueprint(student_bp, url_prefix="/student")
+    flask_app.register_blueprint(teacher_bp, url_prefix="/teacher")
 
-    # Root route: sends logged-in user to their role portal, or guest to login
-    @app.route("/")
+    @flask_app.route("/")
     def index():
+        """Send logged-in user to their portal, or guest to login."""
         role = session.get("role")
         if role and role in ROLE_HOME:
             return redirect(ROLE_HOME[role])
         return redirect("/login")
 
-    # Placeholder route for Member 3 while Teacher module is pending:
-    @app.route("/teacher/")
-    @role_required("teacher")
-    def teacher_home():
-        return render_template(
-            "placeholder.html",
-            role_name="Teacher",
-            assigned_member="Member 3 (Attendance Records & Excel Export)"
-        )
-
-    return app
+    return flask_app
 
 
 app = create_app()
