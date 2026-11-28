@@ -1,3 +1,5 @@
-text
 flask
+werkzeug
 pytest
+opencv-python
+numpy
