@@ -3,3 +3,4 @@ werkzeug
 pytest
 opencv-python
 numpy
+openpyxl

@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}Attendance Records{% endblock %}
+
+{% block content %}
+{% include "teacher/_nav.html" %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <h2 class="fw-bold mb-0">Attendance Records</h2>
+  {% if selected_subject %}
+    <div class="d-flex gap-2">
+      <a href="/face/attendance?subject_id={{ selected_subject.id }}" class="btn btn-primary btn-sm">
+        <i class="bi bi-camera-video me-1"></i>Face Scanner
+      </a>
+      <a href="{{ url_for('teacher.audit_log', subject_id=selected_subject.id) }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-clock-history me-1"></i>Edit History
+      </a>
+    </div>
+  {% endif %}
+</div>
+
+{% if subjects %}
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+      <form method="get" action="{{ url_for('teacher.view_attendance') }}" class="row g-3 align-items-end">
+        <div class="col-md-5">
+          <label class="form-label fw-semibold">Subject</label>
+          <select name="subject_id" class="form-select">
+            {% for s in subjects %}
+              <option value="{{ s.id }}" {% if selected_subject and s.id == selected_subject.id %}selected{% endif %}>
+                {{ s.code }} — {{ s.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Date</label>
+          <input type="date" name="date" class="form-control" value="{{ selected_date }}">
+        </div>
+        <div class="col-md-4 d-flex gap-2">
+          <button type="submit" class="btn btn-dark">
+            <i class="bi bi-funnel me-1"></i>Filter
+          </button>
+          {% if selected_subject %}
+            <a href="{{ url_for('teacher.export_excel', subject_id=selected_subject.id, date=selected_date) }}"
+               class="btn btn-success">
+              <i class="bi bi-file-earmark-excel me-1"></i>Export Day (.xlsx)
+            </a>
+          {% endif %}
+        </div>
+      </form>
+
+      {% if selected_subject %}
+        <hr class="my-3">
+        <form method="get" action="{{ url_for('teacher.export_excel') }}" class="row g-2 align-items-end">
+          <input type="hidden" name="subject_id" value="{{ selected_subject.id }}">
+          <div class="col-auto">
+            <label class="form-label small text-muted mb-1">Range From</label>
+            <input type="date" name="start_date" class="form-control form-control-sm" value="{{ selected_date }}" required>
+          </div>
+          <div class="col-auto">
+            <label class="form-label small text-muted mb-1">To</label>
+            <input type="date" name="end_date" class="form-control form-control-sm" value="{{ selected_date }}" required>
+          </div>
+          <div class="col-auto">
+            <button type="submit" class="btn btn-outline-success btn-sm">
+              <i class="bi bi-download me-1"></i>Export Date Range (.xlsx)
+            </button>
+          </div>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm text-center p-3">
+        <div class="text-muted small">ENROLLED</div>
+        <div class="fs-3 fw-bold">{{ summary.total }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm text-center p-3">
+        <div class="text-success small">PRESENT</div>
+        <div class="fs-3 fw-bold text-success">{{ summary.present }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm text-center p-3">
+        <div class="text-danger small">ABSENT</div>
+        <div class="fs-3 fw-bold text-danger">{{ summary.absent }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm text-center p-3">
+        <div class="text-secondary small">NOT MARKED</div>
+        <div class="fs-3 fw-bold text-secondary">{{ summary.not_marked }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm border-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Roll No / Username</th>
+            <th>Student Name</th>
+            <th>Status</th>
+            <th>Time</th>
+            <th>Marked By</th>
+            <th class="text-end">Manual Mark / Edit</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if not records %}
+            <tr>
+              <td colspan="6" class="text-center text-muted py-4">
+                No students enrolled in this subject yet.
+              </td>
+            </tr>
+          {% else %}
+            {% for r in records %}
+              <tr>
+                <td class="fw-semibold">{{ r.username }}</td>
+                <td>{{ r.full_name }}</td>
+                <td>
+                  {% if r.status == 'present' %}
+                    <span class="badge bg-success">Present</span>
+                  {% elif r.status == 'absent' %}
+                    <span class="badge bg-danger">Absent</span>
+                  {% else %}
+                    <span class="badge bg-secondary">Not Marked</span>
+                  {% endif %}
+                </td>
+                <td>{{ r.attendance_time or '-' }}</td>
+                <td>
+                  {% if r.marked_by == 'face' %}
+                    <span class="badge bg-info text-dark">Face</span>
+                  {% elif r.marked_by == 'manual' %}
+                    <span class="badge bg-warning text-dark">Manual</span>
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+                <td class="text-end">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-primary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#editAttendanceModal"
+                    data-student-id="{{ r.student_id }}"
+                    data-student-name="{{ r.full_name }}"
+                    data-current-status="{{ r.status or 'not_marked' }}"
+                  >
+                    <i class="bi bi-pencil-square me-1"></i>{{ 'Edit' if r.status else 'Mark' }}
+                  </button>
+                </td>
+              </tr>
+            {% endfor %}
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if selected_subject %}
+    <div class="modal fade" id="editAttendanceModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog">
+        <form method="post" action="{{ url_for('teacher.mark_attendance') }}" class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">Manual Attendance — <span id="modalStudentName"></span></h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" name="subject_id" value="{{ selected_subject.id }}">
+            <input type="hidden" name="attendance_date" value="{{ selected_date }}">
+            <input type="hidden" name="student_id" id="modalStudentId">
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Status</label>
+              <select name="status" id="modalStatus" class="form-select" required>
+                <option value="present">Present</option>
+                <option value="absent">Absent</option>
+              </select>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Reason <span class="text-danger">*</span></label>
+              <textarea
+                name="reason"
+                class="form-control"
+                rows="3"
+                placeholder="e.g., Camera failed to detect / Student arrived late with permission"
+                required
+              ></textarea>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Attendance</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script>
+      const editModal = document.getElementById('editAttendanceModal');
+      if (editModal) {
+        editModal.addEventListener('show.bs.modal', function (event) {
+          const btn = event.relatedTarget;
+          document.getElementById('modalStudentId').value = btn.getAttribute('data-student-id');
+          document.getElementById('modalStudentName').textContent = btn.getAttribute('data-student-name');
+          const cur = btn.getAttribute('data-current-status');
+          document.getElementById('modalStatus').value = (cur === 'absent') ? 'absent' : 'present';
+        });
+      }
+    </script>
+  {% endif %}
+{% endif %}
+{% endblock %}

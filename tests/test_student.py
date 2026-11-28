@@ -1,3 +1,5 @@
+"""Student portal, history filters, and navbar context tests."""
+
 from datetime import datetime
 
 from authentication.auth_service import create_user
@@ -5,6 +7,7 @@ from database.db import execute
 
 
 def _login_as(client, user_id, role, full_name, username):
+    """Populate Flask session as the given user."""
     with client.session_transaction() as sess:
         sess["user_id"] = user_id
         sess["role"] = role
@@ -14,7 +17,8 @@ def _login_as(client, user_id, role, full_name, username):
 
 def test_student_routes_require_login(client):
     """Guests accessing student routes are redirected to /login."""
-    for path in ("/student/", "/student/history", "/student/mark-attendance"):
+    paths = ("/student/", "/student/history", "/student/mark-attendance")
+    for path in paths:
         res = client.get(path, follow_redirects=False)
         assert res.status_code == 302
         assert "/login" in res.headers["Location"]
@@ -30,7 +34,7 @@ def test_non_student_forbidden(client):
 
 
 def test_teacher_placeholder_still_works(client):
-    """Teacher placeholder remains functional while Member 3 is pending."""
+    """Teacher dashboard route renders Teacher Portal and Smart Attendance."""
     teacher_id = create_user("t_place", "pass123", "Teacher Place", "teacher")
     _login_as(client, teacher_id, "teacher", "Teacher Place", "t_place")
 
@@ -41,41 +45,33 @@ def test_teacher_placeholder_still_works(client):
 
 
 def test_student_dashboard_zero_classes_and_stats(client):
-    """Dashboard handles 0-class subjects safely and flags < 75% attendance."""
+    """Dashboard handles 0-class subjects and flags < 75% attendance."""
     teacher_id = create_user("t_safa", "pass123", "Sir Ali", "teacher")
     student_id = create_user("2024-CS-10", "pass123", "Safa Naeem", "student")
 
-    sub_zero = execute(
-        "INSERT INTO subjects (code, name, teacher_id) VALUES (?, ?, ?)",
-        ("CS100", "Intro to Computing", teacher_id),
-    )
-    sub_low = execute(
-        "INSERT INTO subjects (code, name, teacher_id) VALUES (?, ?, ?)",
-        ("CS201", "Data Structures", teacher_id),
-    )
-    sub_ok = execute(
-        "INSERT INTO subjects (code, name, teacher_id) VALUES (?, ?, ?)",
-        ("CS301", "Databases", teacher_id),
-    )
+    sub_sql = "INSERT INTO subjects (code, name, teacher_id) VALUES (?, ?, ?)"
+    sub_zero = execute(sub_sql, ("CS100", "Intro to Computing", teacher_id))
+    sub_low = execute(sub_sql, ("CS201", "Data Structures", teacher_id))
+    sub_ok = execute(sub_sql, ("CS301", "Databases", teacher_id))
 
+    enr_sql = "INSERT INTO enrollments (student_id, subject_id) VALUES (?, ?)"
     for sid in (sub_zero, sub_low, sub_ok):
-        execute("INSERT INTO enrollments (student_id, subject_id) VALUES (?, ?)", (student_id, sid))
+        execute(enr_sql, (student_id, sid))
 
-    # CS201: 2 present out of 4 classes = 50.0% (< 75% -> Low Warning)
-    for i, status in enumerate(("present", "present", "absent", "absent"), start=1):
-        execute(
-            "INSERT INTO attendance (student_id, subject_id, attendance_date, attendance_time, status, marked_by) "
-            "VALUES (?, ?, ?, '09:00:00', ?, 'face')",
-            (student_id, sub_low, f"2026-11-0{i}", status),
+    att_sql = """
+        INSERT INTO attendance (
+            student_id, subject_id, attendance_date,
+            attendance_time, status, marked_by
         )
+        VALUES (?, ?, ?, '09:00:00', ?, ?)
+    """
+    for idx, state in enumerate(("present",) * 2 + ("absent",) * 2, 1):
+        day = f"2026-11-0{idx}"
+        execute(att_sql, (student_id, sub_low, day, state, "face"))
 
-    # CS301: 3 present out of 4 classes = 75.0% (>= 75% -> On Track)
-    for i, status in enumerate(("present", "present", "present", "absent"), start=1):
-        execute(
-            "INSERT INTO attendance (student_id, subject_id, attendance_date, attendance_time, status, marked_by) "
-            "VALUES (?, ?, ?, '10:00:00', ?, 'manual')",
-            (student_id, sub_ok, f"2026-11-1{i}", status),
-        )
+    for idx, state in enumerate(("present",) * 3 + ("absent",), 1):
+        day = f"2026-11-1{idx}"
+        execute(att_sql, (student_id, sub_ok, day, state, "manual"))
 
     _login_as(client, student_id, "student", "Safa Naeem", "2024-CS-10")
     res = client.get("/student/")
@@ -95,21 +91,23 @@ def test_student_history_filters(client):
     teacher_id = create_user("t_hist", "pass123", "Dr. Sara", "teacher")
     student_id = create_user("2024-CS-20", "pass123", "Hina", "student")
 
-    sub1 = execute("INSERT INTO subjects (code, name, teacher_id) VALUES ('CS101', 'OOP', ?)", (teacher_id,))
-    sub2 = execute("INSERT INTO subjects (code, name, teacher_id) VALUES ('CS102', 'OS', ?)", (teacher_id,))
-    execute("INSERT INTO enrollments (student_id, subject_id) VALUES (?, ?)", (student_id, sub1))
-    execute("INSERT INTO enrollments (student_id, subject_id) VALUES (?, ?)", (student_id, sub2))
+    sub_sql = "INSERT INTO subjects (code, name, teacher_id) VALUES (?, ?, ?)"
+    sub1 = execute(sub_sql, ("CS101", "OOP", teacher_id))
+    sub2 = execute(sub_sql, ("CS102", "OS", teacher_id))
 
-    execute(
-        "INSERT INTO attendance (student_id, subject_id, attendance_date, attendance_time, status, marked_by) "
-        "VALUES (?, ?, '2026-11-20', '09:15:00', 'present', 'face')",
-        (student_id, sub1),
-    )
-    execute(
-        "INSERT INTO attendance (student_id, subject_id, attendance_date, attendance_time, status, marked_by) "
-        "VALUES (?, ?, '2026-11-21', '11:00:00', 'absent', 'manual')",
-        (student_id, sub2),
-    )
+    enr_sql = "INSERT INTO enrollments (student_id, subject_id) VALUES (?, ?)"
+    execute(enr_sql, (student_id, sub1))
+    execute(enr_sql, (student_id, sub2))
+
+    att_sql = """
+        INSERT INTO attendance (
+            student_id, subject_id, attendance_date,
+            attendance_time, status, marked_by
+        )
+        VALUES (?, ?, ?, '09:15:00', ?, ?)
+    """
+    execute(att_sql, (student_id, sub1, "2026-11-20", "present", "face"))
+    execute(att_sql, (student_id, sub2, "2026-11-21", "absent", "manual"))
 
     _login_as(client, student_id, "student", "Hina", "2024-CS-20")
 
@@ -117,37 +115,49 @@ def test_student_history_filters(client):
     assert res_all.status_code == 200
     assert b"CS101" in res_all.data and b"CS102" in res_all.data
 
-    res_filtered = client.get(f"/student/history?subject_id={sub1}&status=present")
+    url = f"/student/history?subject_id={sub1}&status=present"
+    res_filtered = client.get(url)
     assert res_filtered.status_code == 200
     assert b"2026-11-20" in res_filtered.data
     assert b"2026-11-21" not in res_filtered.data
 
 
 def test_student_mark_attendance_page(client):
-    """Subject selection page links to /face/attendance?subject_id=<id> and detects today's mark."""
+    """Subject selection links to face scanner and detects today's mark."""
     teacher_id = create_user("t_mark", "pass123", "Prof. Bilal", "teacher")
     student_id = create_user("2024-CS-30", "pass123", "Zain", "student")
-    execute("INSERT INTO face_data (student_id, image_path) VALUES (?, 'static/faces/30.jpg')", (student_id,))
 
-    sub_id = execute("INSERT INTO subjects (code, name, teacher_id) VALUES ('CS401', 'AI', ?)", (teacher_id,))
-    execute("INSERT INTO enrollments (student_id, subject_id) VALUES (?, ?)", (student_id, sub_id))
+    face_sql = """
+        INSERT INTO face_data (student_id, image_path)
+        VALUES (?, 'static/faces/30.jpg')
+    """
+    execute(face_sql, (student_id,))
+
+    sub_sql = "INSERT INTO subjects (code, name, teacher_id) VALUES (?, ?, ?)"
+    sub_id = execute(sub_sql, ("CS401", "AI", teacher_id))
+    enr_sql = "INSERT INTO enrollments (student_id, subject_id) VALUES (?, ?)"
+    execute(enr_sql, (student_id, sub_id))
 
     today = datetime.now().strftime("%Y-%m-%d")
-    execute(
-        "INSERT INTO attendance (student_id, subject_id, attendance_date, attendance_time, status, marked_by) "
-        "VALUES (?, ?, ?, '08:30:00', 'present', 'face')",
-        (student_id, sub_id, today),
-    )
+    att_sql = """
+        INSERT INTO attendance (
+            student_id, subject_id, attendance_date,
+            attendance_time, status, marked_by
+        )
+        VALUES (?, ?, ?, '08:30:00', 'present', 'face')
+    """
+    execute(att_sql, (student_id, sub_id, today))
 
     _login_as(client, student_id, "student", "Zain", "2024-CS-30")
     res = client.get("/student/mark-attendance")
     assert res.status_code == 200
-    assert f"/face/attendance?subject_id={sub_id}".encode() in res.data
+    expected = f"/face/attendance?subject_id={sub_id}".encode()
+    assert expected in res.data
     assert b"Marked Today" in res.data
 
 
 def test_admin_users_page_keeps_role_variable(client):
-    """Base navbar must not shadow the `role` context variable in Admin user pages."""
+    """Base navbar must not shadow role variable in Admin user pages."""
     admin_id = create_user("admin_nav", "pass123", "Admin Nav", "admin")
     _login_as(client, admin_id, "admin", "Admin Nav", "admin_nav")
 
@@ -155,4 +165,3 @@ def test_admin_users_page_keeps_role_variable(client):
     assert res.status_code == 200
     assert b"/admin/users/student/add" in res.data
     assert b"/admin/users/admin/add" not in res.data
-
