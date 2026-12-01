@@ -167,69 +167,65 @@ class TestFaceUtils(unittest.TestCase):
 
 
 class TestFaceRoutes(unittest.TestCase):
-    """Integration tests for face_module/face_routes.py with isolated SQLite DB."""
+    """Integration tests for face_module/face_routes.py (compatible with pytest & unittest)."""
 
-    @classmethod
-    def setUpClass(cls):
-        cls._orig_db_path = db_module.DB_PATH
-        cls._temp_dir = tempfile.TemporaryDirectory()
-        db_module.DB_PATH = Path(cls._temp_dir.name) / "test_attendance.db"
+    def setUp(self):
+        self._temp_dir = None
+        self._orig_db_path = db_module.DB_PATH
 
-        cls.app = create_app()
-        cls.app.config["TESTING"] = True
-        cls.client = cls.app.test_client()
+        # If running under standalone unittest (without pytest conftest), isolate DB per test
+        if db_module.DB_PATH.name != "test_attendance.db":
+            self._temp_dir = tempfile.TemporaryDirectory()
+            db_module.DB_PATH = Path(self._temp_dir.name) / "test_attendance.db"
 
-        cls.admin_id = db_module.execute(
+        self.app = create_app()
+        self.app.config["TESTING"] = True
+        self.client = self.app.test_client()
+
+        self.admin_id = db_module.execute(
             "INSERT INTO users (username, password_hash, full_name, email, role) VALUES (?, ?, ?, ?, 'admin')",
             ("admin1", "hash", "Admin User", "admin@test.com"),
         )
-        cls.teacher_id = db_module.execute(
+        self.teacher_id = db_module.execute(
             "INSERT INTO users (username, password_hash, full_name, email, role) VALUES (?, ?, ?, ?, 'teacher')",
             ("teacher1", "hash", "Prof. Sara", "sara@test.com"),
         )
-        cls.other_teacher_id = db_module.execute(
+        self.other_teacher_id = db_module.execute(
             "INSERT INTO users (username, password_hash, full_name, email, role) VALUES (?, ?, ?, ?, 'teacher')",
             ("teacher2", "hash", "Prof. Bilal", "bilal@test.com"),
         )
-        cls.student1_id = db_module.execute(
+        self.student1_id = db_module.execute(
             "INSERT INTO users (username, password_hash, full_name, email, role) VALUES (?, ?, ?, ?, 'student')",
             ("2024-CS-01", "hash", "Ayesha Noor", "ayesha@test.com"),
         )
-        cls.student2_id = db_module.execute(
+        self.student2_id = db_module.execute(
             "INSERT INTO users (username, password_hash, full_name, email, role) VALUES (?, ?, ?, ?, 'student')",
             ("2024-CS-02", "hash", "Zain Raza", "zain@test.com"),
         )
 
-        cls.subject1_id = db_module.execute(
+        self.subject1_id = db_module.execute(
             "INSERT INTO subjects (code, name, teacher_id) VALUES (?, ?, ?)",
-            ("CS101", "Intro to Programming", cls.teacher_id),
+            ("CS101", "Intro to Programming", self.teacher_id),
         )
-        cls.subject2_id = db_module.execute(
+        self.subject2_id = db_module.execute(
             "INSERT INTO subjects (code, name, teacher_id) VALUES (?, ?, ?)",
-            ("CS202", "Database Systems", cls.other_teacher_id),
+            ("CS202", "Database Systems", self.other_teacher_id),
         )
 
         db_module.execute(
             "INSERT INTO enrollments (student_id, subject_id) VALUES (?, ?)",
-            (cls.student1_id, cls.subject1_id),
+            (self.student1_id, self.subject1_id),
         )
-
-    @classmethod
-    def tearDownClass(cls):
-        db_module.DB_PATH = cls._orig_db_path
-        cls._temp_dir.cleanup()
-
-    def setUp(self):
-        db_module.execute("DELETE FROM attendance")
-        db_module.execute("DELETE FROM face_data")
-        with self.client.session_transaction() as sess:
-            sess.clear()
 
     def tearDown(self):
         for sid in (self.student1_id, self.student2_id):
             img_path = os.path.join(self.app.root_path, "static", "faces", f"student_{sid}.jpg")
             if os.path.exists(img_path):
                 os.remove(img_path)
+
+        if self._temp_dir is not None:
+            db_module.DB_PATH = self._orig_db_path
+            self._temp_dir.cleanup()
 
     def _login_as(self, user_id, role, full_name):
         with self.client.session_transaction() as sess:
