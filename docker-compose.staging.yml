@@ -1,0 +1,13 @@
+services:
+  staging:
+    build: .
+    container_name: attendance-staging
+    ports:
+      - "5001:5000"
+    environment:
+      - SECRET_KEY=staging-secret-key-change-me
+      - FLASK_DEBUG=false
+    volumes:
+      - ./staging_data/database:/app/database
+      - ./staging_data/faces:/app/static/faces
+    restart: unless-stopped
