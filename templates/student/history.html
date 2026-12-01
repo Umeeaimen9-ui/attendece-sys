@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Attendance History - Smart Attendance{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h2 class="fw-bold mb-1">
+      <i class="bi bi-clock-history text-primary me-2"></i>Attendance History
+    </h2>
+    <p class="text-muted mb-0">Date-wise attendance log across your enrolled subjects</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="/student/mark-attendance" class="btn btn-primary btn-sm">
+      <i class="bi bi-camera-video me-1"></i> Mark Face Attendance
+    </a>
+    <a href="/student/" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+    </a>
+  </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+  <div class="card-body">
+    <form method="get" action="/student/history" class="row g-3 align-items-end">
+      <div class="col-md-5">
+        <label for="subjectFilter" class="form-label fw-semibold">Filter by Subject</label>
+        <select id="subjectFilter" name="subject_id" class="form-select">
+          <option value="">All Enrolled Subjects</option>
+          {% for sub in enrolled_subjects %}
+            <option value="{{ sub.id }}" {% if selected_subject_id == sub.id %}selected{% endif %}>
+              {{ sub.code }} - {{ sub.name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label for="statusFilter" class="form-label fw-semibold">Filter by Status</label>
+        <select id="statusFilter" name="status" class="form-select">
+          <option value="">All Statuses</option>
+          <option value="present" {% if selected_status == 'present' %}selected{% endif %}>Present</option>
+          <option value="absent" {% if selected_status == 'absent' %}selected{% endif %}>Absent</option>
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-primary flex-grow-1">
+          <i class="bi bi-funnel me-1"></i> Apply
+        </button>
+        <a href="/student/history" class="btn btn-outline-secondary">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+    <h5 class="mb-0 fw-bold">Attendance Records</h5>
+    <span class="badge bg-secondary">{{ records|length }} record{{ "s" if records|length != 1 else "" }}</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Date</th>
+            <th>Time</th>
+            <th>Subject</th>
+            <th>Status</th>
+            <th>Marked By</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in records %}
+          <tr>
+            <td class="fw-semibold">{{ r.attendance_date }}</td>
+            <td class="text-muted">{{ r.attendance_time or '-' }}</td>
+            <td>
+              <span class="badge bg-primary-subtle text-primary me-1">{{ r.subject_code }}</span>
+              {{ r.subject_name }}
+            </td>
+            <td>
+              {% if r.status == 'present' %}
+                <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Present</span>
+              {% else %}
+                <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Absent</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if r.marked_by == 'face' %}
+                <span class="badge bg-info-subtle text-info border border-info-subtle">
+                  <i class="bi bi-camera me-1"></i>Face Recognition
+                </span>
+              {% else %}
+                <span class="badge bg-secondary-subtle text-secondary border">
+                  <i class="bi bi-pencil-square me-1"></i>Manual
+                </span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="5" class="text-center text-muted py-5">
+              <i class="bi bi-calendar-x fs-2 d-block mb-2"></i>
+              No attendance records match your selected filters.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
