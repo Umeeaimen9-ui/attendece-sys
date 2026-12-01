@@ -1,0 +1,141 @@
+name: Smart Attendance CI/CD Pipeline
+
+on:
+  push:
+    branches: [ "main", "development", "minahil_dev" ]
+  pull_request:
+    branches: [ "main", "development" ]
+
+jobs:
+  # STAGE 1: LINT & SECURITY CHECKS
+  lint-and-security:
+    name: 1. Code Quality & Secret Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Linter
+        run: pip install flake8
+
+      - name: Check Python Syntax & Critical Errors
+        run: |
+          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics --exclude=venv,.venv
+
+      - name: Ensure No Database or .env Committed
+        run: |
+          if git ls-files | grep -E '\.db$|^\.env$'; then
+            echo "ERROR: A .db or .env file was committed to Git! Remove it."
+            exit 1
+          fi
+          echo "Security check passed: no .db or .env files tracked."
+
+  # STAGE 2: AUTOMATED TESTS (CI)
+  test:
+    name: 2. Pytest Suite & Coverage
+    needs: lint-and-security
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Verify Flask App Boots Cleanly
+        env:
+          PYTHONPATH: .
+        run: |
+          python -c "from main import create_app; app = create_app(); print('App loaded:', app.name)"
+
+      - name: Run Pytest with Coverage
+        env:
+          PYTHONPATH: .
+        run: |
+          python -m pytest -v --cov=database --cov=authentication --cov=admin --cov-report=term-missing
+
+  # STAGE 3: BUILD & PACKAGE ARTIFACT
+  build:
+    name: 3. Build Release Package & Docker Image
+    needs: test
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Build Docker Image (Verification)
+        run: |
+          docker build -t attendance-system:${{ github.sha }} .
+
+      - name: Package Release ZIP
+        run: |
+          mkdir -p release
+          zip -r release/attendance-system-v2.zip . -x "*.git*" "*__pycache__*" "*venv*" "*.db"
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: attendance-system-release
+          path: release/attendance-system-v2.zip
+          retention-days: 14
+
+  # STAGE 4: CONTINUOUS DEPLOYMENT (CD) - Runs only on 'main'
+  deploy:
+    name: 4. Deploy to Production & Verify
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Trigger Production Deployment (Render Deploy Hook)
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$DEPLOY_HOOK" ]; then
+            echo "RENDER_DEPLOY_HOOK_URL secret is not set yet. Skipping live trigger."
+            exit 0
+          fi
+          curl -f -X POST "$DEPLOY_HOOK"
+          echo "Deployment triggered on Render!"
+
+      - name: Wait for Server Startup
+        env:
+          APP_URL: ${{ secrets.PRODUCTION_URL }}
+        run: |
+          if [ -n "$APP_URL" ]; then
+            echo "Waiting 30s for new version to boot..."
+            sleep 30
+          fi
+
+      - name: Post-Deployment Health Check (Smoke Test)
+        env:
+          APP_URL: ${{ secrets.PRODUCTION_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "PRODUCTION_URL secret not set yet. Set it after creating your Render app."
+            exit 0
+          fi
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$APP_URL/login")
+          echo "Live /login returned HTTP $STATUS"
+          if [ "$STATUS" != "200" ]; then
+            echo "Health check failed!"
+            exit 1
+          fi
+          echo "Deployment verified! App is live at $APP_URL"
