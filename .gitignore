@@ -1,3 +1,10 @@
+.venv/
+venv/
+*.db
+__pycache__/
+.env
+.vscode/
+staging_data/
 backups/
 .coverage
 face_module/models/*.onnx

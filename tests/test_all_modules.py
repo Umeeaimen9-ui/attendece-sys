@@ -51,9 +51,9 @@ def _login_via_route(client, username, password):
 
 def _seed_subject_with_students():
     """Create a teacher, a subject, and two enrolled students."""
-    t_id = create_user("t_m3", "pass123", "Prof. Ayesha", "teacher")
-    s1_id = create_user("2024-CS-01", "pass123", "Ali Raza", "student")
-    s2_id = create_user("2024-CS-02", "pass123", "Sara Ahmed", "student")
+    t_id = create_user("t_m3", "Pass@123", "Prof. Ayesha", "teacher")
+    s1_id = create_user("2024-CS-01", "Pass@123", "Ali Raza", "student")
+    s2_id = create_user("2024-CS-02", "Pass@123", "Sara Ahmed", "student")
 
     sub_sql = "INSERT INTO subjects (code, name, teacher_id) VALUES (?, ?, ?)"
     sub_id = execute(sub_sql, ("CS101", "Data Structures", t_id))
@@ -169,36 +169,36 @@ def test_duplicate_attendance_prevented():
 
 def test_create_user_hashes_password():
     """Verify password is encrypted and not stored in plain text."""
-    create_user("student_test", "SecretPassword123", "Test Student", "student")
+    create_user("student_test", "Secret@123", "Test Student", "student")
     user = get_user_by_username("student_test")
 
     assert user is not None
-    assert user["password_hash"] != "SecretPassword123"
+    assert user["password_hash"] != "Secret@123"
     assert len(user["password_hash"]) > 20
 
 
 def test_create_user_invalid_role():
     """Verify only valid roles ('admin', 'teacher', 'student') are accepted."""
     try:
-        create_user("bad_role", "password123", "Bad Role", "hacker")
+        create_user("bad_role", "Pass@1234", "Bad Role", "hacker")
         assert False, "Should raise ValueError for invalid role"
     except ValueError as e:
         assert "Invalid role" in str(e)
 
 
 def test_create_user_short_password():
-    """Verify passwords shorter than 6 characters are rejected."""
+    """Verify passwords shorter than 8 characters are rejected."""
     try:
         create_user("short_user", "123", "Short Pass", "student")
         assert False, "Should raise ValueError for short password"
     except ValueError as e:
-        assert "at least 6 characters" in str(e)
+        assert "at least 8 characters" in str(e)
 
 
 def test_authenticate_success():
     """Verify authenticate returns the user dict on correct credentials."""
-    create_user("teacher_ali", "pass1234", "Sir Ali", "teacher")
-    user = authenticate("teacher_ali", "pass1234")
+    create_user("teacher_ali", "Pass@1234", "Sir Ali", "teacher")
+    user = authenticate("teacher_ali", "Pass@1234")
 
     assert user is not None
     assert user["full_name"] == "Sir Ali"
@@ -207,7 +207,7 @@ def test_authenticate_success():
 
 def test_authenticate_wrong_password():
     """Verify authenticate returns None when given an incorrect password."""
-    create_user("teacher_sara", "pass1234", "Dr. Sara", "teacher")
+    create_user("teacher_sara", "Pass@1234", "Dr. Sara", "teacher")
     user = authenticate("teacher_sara", "wrong_password")
 
     assert user is None
@@ -215,20 +215,20 @@ def test_authenticate_wrong_password():
 
 def test_authenticate_inactive_user():
     """Verify deactivated user accounts cannot authenticate."""
-    uid = create_user("blocked_user", "pass1234", "Blocked Student", "student")
+    uid = create_user("blocked_user", "Pass@1234", "Blocked Student", "student")
     execute("UPDATE users SET is_active = 0 WHERE id = ?", (uid,))
 
-    user = authenticate("blocked_user", "pass1234")
+    user = authenticate("blocked_user", "Pass@1234")
     assert user is None
 
 
 def test_login_route_success(client):
     """Verify /login route validates credentials and redirects to role portal."""
-    create_user("admin_login", "admin123", "Admin Name", "admin")
+    create_user("admin_login", "Admin@123", "Admin Name", "admin")
 
     response = client.post(
         "/login",
-        data={"username": "admin_login", "password": "admin123"},
+        data={"username": "admin_login", "password": "Admin@123"},
         follow_redirects=False,
     )
 
@@ -238,7 +238,7 @@ def test_login_route_success(client):
 
 def test_login_route_invalid(client):
     """Verify /login route returns 401 when given invalid credentials."""
-    create_user("student_login", "student123", "Student Name", "student")
+    create_user("student_login", "Student@123", "Student Name", "student")
 
     response = client.post(
         "/login",
@@ -270,7 +270,7 @@ def test_admin_guest_redirected_to_login(client):
 
 def test_student_cannot_access_admin(client):
     """Verify students accessing /admin/ receive 403 Forbidden."""
-    create_user("student_sara", "pass123", "Sara Ahmed", "student")
+    create_user("student_sara", "Pass@123", "Sara Ahmed", "student")
 
     with client.session_transaction() as sess:
         sess["user_id"] = 1
@@ -283,7 +283,7 @@ def test_student_cannot_access_admin(client):
 
 def test_admin_dashboard_access(client):
     """Verify admin can view the dashboard."""
-    admin_id = create_user("admin_boss", "pass123", "Admin Boss", "admin")
+    admin_id = create_user("admin_boss", "Pass@123", "Admin Boss", "admin")
 
     with client.session_transaction() as sess:
         sess["user_id"] = admin_id
@@ -297,7 +297,7 @@ def test_admin_dashboard_access(client):
 
 def test_admin_add_student(client):
     """Verify admin can create a new student account."""
-    admin_id = create_user("admin_user", "pass123", "Admin", "admin")
+    admin_id = create_user("admin_user", "Pass@123", "Admin", "admin")
 
     with client.session_transaction() as sess:
         sess["user_id"] = admin_id
@@ -310,7 +310,7 @@ def test_admin_add_student(client):
             "username": "2024-CS-99",
             "full_name": "New Student",
             "email": "new@uni.edu",
-            "password": "password123",
+            "password": "Pass@1234",
         },
         follow_redirects=True,
     )
@@ -323,8 +323,8 @@ def test_admin_add_student(client):
 
 def test_admin_toggle_user_status(client):
     """Verify admin can deactivate and activate user accounts."""
-    admin_id = create_user("admin_toggle", "pass123", "Admin", "admin")
-    st_id = create_user("student_toggle", "pass123", "Student", "student")
+    admin_id = create_user("admin_toggle", "Pass@123", "Admin", "admin")
+    st_id = create_user("student_toggle", "Pass@123", "Student", "student")
 
     with client.session_transaction() as sess:
         sess["user_id"] = admin_id
@@ -340,9 +340,9 @@ def test_admin_toggle_user_status(client):
 
 def test_admin_subject_and_enrollment(client):
     """Verify admin can add a subject, assign a teacher, and enroll students."""
-    admin_id = create_user("admin_sub", "pass123", "Admin", "admin")
-    t_id = create_user("teacher_sub", "pass123", "Teacher Sub", "teacher")
-    st_id = create_user("student_sub", "pass123", "Student Sub", "student")
+    admin_id = create_user("admin_sub", "Pass@123", "Admin", "admin")
+    t_id = create_user("teacher_sub", "Pass@123", "Teacher Sub", "teacher")
+    st_id = create_user("student_sub", "Pass@123", "Student Sub", "student")
 
     with client.session_transaction() as sess:
         sess["user_id"] = admin_id
@@ -766,7 +766,7 @@ def test_teacher_routes_require_login(client):
 
 def test_non_teacher_forbidden(client):
     """Students cannot access teacher-only routes."""
-    stu_id = create_user("2024-CS-99", "pass123", "Stu Guard", "student")
+    stu_id = create_user("2024-CS-99", "Pass@123", "Stu Guard", "student")
     _login_as(client, stu_id, "student", "Stu Guard", "2024-CS-99")
     res = client.get("/teacher/")
     assert res.status_code == 403
@@ -775,7 +775,7 @@ def test_non_teacher_forbidden(client):
 def test_teacher_dashboard_shows_only_owned_subjects(client):
     """Dashboard lists only subjects assigned to the logged-in teacher."""
     t1_id, _, _, _ = _seed_subject_with_students()
-    t2_id = create_user("t_other", "pass123", "Other Teacher", "teacher")
+    t2_id = create_user("t_other", "Pass@123", "Other Teacher", "teacher")
     sql = "INSERT INTO subjects (code, name, teacher_id) VALUES (?, ?, ?)"
     execute(sql, ("CS999", "Secret Course", t2_id))
 
@@ -790,7 +790,7 @@ def test_teacher_dashboard_shows_only_owned_subjects(client):
 def test_teacher_attendance_view_and_ownership_guard(client):
     """Attendance view lists enrolled students and blocks unowned."""
     t1_id, sub_id, s1_id, _ = _seed_subject_with_students()
-    t2_id = create_user("t_other2", "pass123", "Teacher Two", "teacher")
+    t2_id = create_user("t_other2", "Pass@123", "Teacher Two", "teacher")
     sql = "INSERT INTO subjects (code, name, teacher_id) VALUES (?, ?, ?)"
     other_sub = execute(sql, ("CS888", "Other Course", t2_id))
 
@@ -869,7 +869,7 @@ def test_manual_mark_edit_and_audit_log(client):
 def test_manual_mark_validation_and_guards(client):
     """Blank reasons and unenrolled students are rejected."""
     t_id, sub_id, _, s2_id = _seed_subject_with_students()
-    extra_stu = create_user("2024-CS-77", "pass123", "Unenrolled", "student")
+    extra_stu = create_user("2024-CS-77", "Pass@123", "Unenrolled", "student")
     today_str = date.today().isoformat()
     _login_as(client, t_id, "teacher", "Prof. Ayesha", "t_m3")
 
@@ -947,7 +947,7 @@ def test_student_routes_require_login(client):
 
 def test_non_student_forbidden(client):
     """Teachers and admins cannot access student-only routes."""
-    teacher_id = create_user("t_guard", "pass123", "Teacher Guard", "teacher")
+    teacher_id = create_user("t_guard", "Pass@123", "Teacher Guard", "teacher")
     _login_as(client, teacher_id, "teacher", "Teacher Guard", "t_guard")
 
     res = client.get("/student/")
@@ -956,7 +956,7 @@ def test_non_student_forbidden(client):
 
 def test_teacher_portal_accessible_with_navbar(client):
     """Teacher portal renders cleanly with the unified navbar."""
-    teacher_id = create_user("t_place", "pass123", "Teacher Place", "teacher")
+    teacher_id = create_user("t_place", "Pass@123", "Teacher Place", "teacher")
     _login_as(client, teacher_id, "teacher", "Teacher Place", "t_place")
 
     res = client.get("/teacher/")
@@ -967,8 +967,8 @@ def test_teacher_portal_accessible_with_navbar(client):
 
 def test_student_dashboard_zero_classes_and_stats(client):
     """Dashboard handles 0-class subjects safely and flags < 75% attendance."""
-    teacher_id = create_user("t_safa", "pass123", "Sir Ali", "teacher")
-    student_id = create_user("2024-CS-10", "pass123", "Safa Naeem", "student")
+    teacher_id = create_user("t_safa", "Pass@123", "Sir Ali", "teacher")
+    student_id = create_user("2024-CS-10", "Pass@123", "Safa Naeem", "student")
 
     sub_zero = execute(
         "INSERT INTO subjects (code, name, teacher_id) VALUES (?, ?, ?)",
@@ -1020,8 +1020,8 @@ def test_student_dashboard_zero_classes_and_stats(client):
 
 def test_student_history_filters(client):
     """History page filters accurately by subject_id and status."""
-    teacher_id = create_user("t_hist", "pass123", "Dr. Sara", "teacher")
-    student_id = create_user("2024-CS-20", "pass123", "Hina", "student")
+    teacher_id = create_user("t_hist", "Pass@123", "Dr. Sara", "teacher")
+    student_id = create_user("2024-CS-20", "Pass@123", "Hina", "student")
 
     sub1 = execute(
         "INSERT INTO subjects (code, name, teacher_id) VALUES ('CS101', 'OOP', ?)",
@@ -1061,8 +1061,8 @@ def test_student_history_filters(client):
 
 def test_student_mark_attendance_page(client):
     """Subject selection page links to /face/attendance?subject_id=<id> and detects today's mark."""
-    teacher_id = create_user("t_mark", "pass123", "Prof. Bilal", "teacher")
-    student_id = create_user("2024-CS-30", "pass123", "Zain", "student")
+    teacher_id = create_user("t_mark", "Pass@123", "Prof. Bilal", "teacher")
+    student_id = create_user("2024-CS-30", "Pass@123", "Zain", "student")
     execute(
         "INSERT INTO face_data (student_id, image_path) VALUES (?, 'static/faces/30.jpg')",
         (student_id,),
@@ -1091,7 +1091,7 @@ def test_student_mark_attendance_page(client):
 
 def test_admin_users_page_keeps_role_variable(client):
     """Base navbar must not shadow the `role` context variable in Admin user pages."""
-    admin_id = create_user("admin_nav", "pass123", "Admin Nav", "admin")
+    admin_id = create_user("admin_nav", "Pass@123", "Admin Nav", "admin")
     _login_as(client, admin_id, "admin", "Admin Nav", "admin_nav")
 
     res = client.get("/admin/users/student")
@@ -1106,12 +1106,12 @@ def test_admin_users_page_keeps_role_variable(client):
 
 def test_end_to_end_all_four_modules_workflow(client):
     """Exercise Member 1 -> Member 2 -> Member 3 -> Member 4 in one integrated flow."""
-    create_user("admin_e2e", "admin123", "System Admin", "admin")
-    teacher_id = create_user("teacher_e2e", "teach123", "Prof. Ayesha", "teacher")
-    stu1_id = create_user("2024-CS-101", "pass123", "Ali Raza", "student")
-    stu2_id = create_user("2024-CS-102", "pass123", "Safa Naeem", "student")
+    create_user("admin_e2e", "Admin@123", "System Admin", "admin")
+    teacher_id = create_user("teacher_e2e", "Teach@123", "Prof. Ayesha", "teacher")
+    stu1_id = create_user("2024-CS-101", "Pass@123", "Ali Raza", "student")
+    stu2_id = create_user("2024-CS-102", "Pass@123", "Safa Naeem", "student")
 
-    admin_res = _login_via_route(client, "admin_e2e", "admin123")
+    admin_res = _login_via_route(client, "admin_e2e", "Admin@123")
     assert admin_res.status_code == 200
     assert b"System Overview" in admin_res.data
 
@@ -1144,7 +1144,7 @@ def test_end_to_end_all_four_modules_workflow(client):
         assert reg_res.get_json()["success"] is True
 
     client.get("/logout")
-    _login_via_route(client, "2024-CS-101", "pass123")
+    _login_via_route(client, "2024-CS-101", "Pass@123")
 
     with patch("face_module.face_routes.match_face_in_frame") as mock_match:
         mock_match.return_value = {
@@ -1164,7 +1164,7 @@ def test_end_to_end_all_four_modules_workflow(client):
         assert rec_res.get_json()["status"] == "marked"
 
     client.get("/logout")
-    teacher_res = _login_via_route(client, "teacher_e2e", "teach123")
+    teacher_res = _login_via_route(client, "teacher_e2e", "Teach@123")
     assert teacher_res.status_code == 200
     assert b"CS501" in teacher_res.data
 
@@ -1193,7 +1193,7 @@ def test_end_to_end_all_four_modules_workflow(client):
     assert "Safa Naeem" in sheet_values
 
     client.get("/logout")
-    stu1_dash = _login_via_route(client, "2024-CS-101", "pass123")
+    stu1_dash = _login_via_route(client, "2024-CS-101", "Pass@123")
     assert stu1_dash.status_code == 200
     assert b"Registered" in stu1_dash.data
     assert b"100.0%" in stu1_dash.data
@@ -1209,7 +1209,7 @@ def test_end_to_end_all_four_modules_workflow(client):
     assert f"/face/attendance?subject_id={sub_id}".encode() in stu1_mark.data
 
     client.get("/logout")
-    stu2_dash = _login_via_route(client, "2024-CS-102", "pass123")
+    stu2_dash = _login_via_route(client, "2024-CS-102", "Pass@123")
     assert stu2_dash.status_code == 200
     assert b"Not Registered" in stu2_dash.data
     assert b"0.0%" in stu2_dash.data
@@ -1223,11 +1223,11 @@ def test_end_to_end_all_four_modules_workflow(client):
 
 def test_cross_module_teacher_edit_updates_student_dashboard(client):
     """Teacher manual edit in Member 3 immediately updates Member 4 student stats."""
-    create_user("admin_sync", "admin123", "Admin Sync", "admin")
-    teacher_id = create_user("teach_sync", "teach123", "Dr. Kamran", "teacher")
-    stu_id = create_user("2024-CS-200", "pass123", "Zara Khan", "student")
+    create_user("admin_sync", "Admin@123", "Admin Sync", "admin")
+    teacher_id = create_user("teach_sync", "Teach@123", "Dr. Kamran", "teacher")
+    stu_id = create_user("2024-CS-200", "Pass@123", "Zara Khan", "student")
 
-    _login_via_route(client, "admin_sync", "admin123")
+    _login_via_route(client, "admin_sync", "Admin@123")
     client.post(
         "/admin/subjects/add",
         data={"code": "CS601", "name": "Operating Systems", "teacher_id": teacher_id},
@@ -1242,7 +1242,7 @@ def test_cross_module_teacher_edit_updates_student_dashboard(client):
     client.get("/logout")
 
     today_str = date.today().isoformat()
-    _login_via_route(client, "teach_sync", "teach123")
+    _login_via_route(client, "teach_sync", "Teach@123")
     client.post(
         "/teacher/attendance/mark",
         data={
@@ -1256,13 +1256,13 @@ def test_cross_module_teacher_edit_updates_student_dashboard(client):
     )
     client.get("/logout")
 
-    _login_via_route(client, "2024-CS-200", "pass123")
+    _login_via_route(client, "2024-CS-200", "Pass@123")
     res_low = client.get("/student/")
     assert b"0.0%" in res_low.data
     assert b"Low Attendance Warning" in res_low.data
     client.get("/logout")
 
-    _login_via_route(client, "teach_sync", "teach123")
+    _login_via_route(client, "teach_sync", "Teach@123")
     client.post(
         "/teacher/attendance/mark",
         data={
@@ -1276,7 +1276,7 @@ def test_cross_module_teacher_edit_updates_student_dashboard(client):
     )
     client.get("/logout")
 
-    _login_via_route(client, "2024-CS-200", "pass123")
+    _login_via_route(client, "2024-CS-200", "Pass@123")
     res_ok = client.get("/student/")
     assert b"100.0%" in res_ok.data
     assert b"On Track" in res_ok.data
@@ -1285,16 +1285,16 @@ def test_cross_module_teacher_edit_updates_student_dashboard(client):
 
 def test_all_modules_role_access_and_navbar_integration(client):
     """Verify role guards and unified navbar rendering across all module portals."""
-    create_user("admin_nav2", "pass123", "Admin User", "admin")
-    create_user("teach_nav2", "pass123", "Teacher User", "teacher")
-    create_user("stu_nav2", "pass123", "Student User", "student")
+    create_user("admin_nav2", "Pass@123", "Admin User", "admin")
+    create_user("teach_nav2", "Pass@123", "Teacher User", "teacher")
+    create_user("stu_nav2", "Pass@123", "Student User", "student")
 
     for protected in ("/admin/", "/teacher/", "/student/", "/face/register", "/face/attendance"):
         res = client.get(protected, follow_redirects=False)
         assert res.status_code == 302
         assert "/login" in res.headers["Location"]
 
-    _login_via_route(client, "stu_nav2", "pass123")
+    _login_via_route(client, "stu_nav2", "Pass@123")
     assert client.get("/admin/").status_code == 403
     assert client.get("/teacher/").status_code == 403
     assert client.get("/face/register").status_code == 403
@@ -1305,7 +1305,7 @@ def test_all_modules_role_access_and_navbar_integration(client):
     assert client.get("/face/attendance").status_code == 200
     client.get("/logout")
 
-    _login_via_route(client, "teach_nav2", "pass123")
+    _login_via_route(client, "teach_nav2", "Pass@123")
     assert client.get("/admin/").status_code == 403
     assert client.get("/student/").status_code == 403
     teach_page = client.get("/teacher/")
@@ -1314,13 +1314,173 @@ def test_all_modules_role_access_and_navbar_integration(client):
     assert client.get("/face/register").status_code == 200
     client.get("/logout")
 
-    _login_via_route(client, "admin_nav2", "pass123")
+    _login_via_route(client, "admin_nav2", "Pass@123")
     assert client.get("/teacher/").status_code == 403
     assert client.get("/student/").status_code == 403
     admin_page = client.get("/admin/")
     assert admin_page.status_code == 200
     assert b"Smart Attendance" in admin_page.data
     assert client.get("/face/register").status_code == 200
+
+
+# ==============================================================================
+# 8. Input Validation, Profile Edit, Reset Removal & Inline Face Registration
+# ==============================================================================
+
+def test_create_user_password_requires_special_char():
+    """Passwords without special characters or digits are rejected."""
+    try:
+        create_user("stu_nospec", "Password123", "Ali Khan", "student")
+        assert False, "Password without special char should raise ValueError"
+    except ValueError as e:
+        assert "special character" in str(e)
+
+
+def test_create_user_email_and_roll_no_validation():
+    """Roll number length (5-20) and email format are strictly validated."""
+    try:
+        create_user("123", "Pass@1234", "Short Roll", "student", "valid@uni.edu")
+        assert False, "Short roll no should raise ValueError"
+    except ValueError as e:
+        assert "5 to 20 characters" in str(e)
+
+    try:
+        create_user("2024-CS-88", "Pass@1234", "Bad Email", "student", "not-an-email")
+        assert False, "Invalid email should raise ValueError"
+    except ValueError as e:
+        assert "valid email address" in str(e)
+
+
+def test_admin_reset_password_removed_and_profile_edit_works(client):
+    """Reset password route/UI is removed and Admin can edit teacher/student profiles."""
+    admin_id = create_user("admin_ed", "Admin@123", "Admin Editor", "admin")
+    stu_id = create_user("2024-CS-55", "Pass@1234", "Old Name", "student", "old@uni.edu")
+    teach_id = create_user("prof_old", "Teach@123", "Old Prof", "teacher", "prof@uni.edu")
+    _login_as(client, admin_id, "admin", "Admin Editor", "admin_ed")
+
+    # Reset password button absent and route returns 404
+    stu_list = client.get("/admin/users/student")
+    assert b"Reset Password" not in stu_list.data
+    assert b"Edit Profile" in stu_list.data
+    assert client.post(f"/admin/users/{stu_id}/reset", data={"new_password": "New@1234"}).status_code == 404
+
+    # Edit student profile
+    res_stu = client.post(
+        f"/admin/users/{stu_id}/edit",
+        data={"username": "2024-CS-56", "full_name": "Updated Student", "email": "upd@uni.edu"},
+        follow_redirects=True,
+    )
+    assert res_stu.status_code == 200
+    updated_stu = get_user_by_id(stu_id)
+    assert updated_stu["username"] == "2024-CS-56"
+    assert updated_stu["full_name"] == "Updated Student"
+    assert updated_stu["email"] == "upd@uni.edu"
+
+    # Edit teacher profile with invalid email is rejected
+    res_bad = client.post(
+        f"/admin/users/{teach_id}/edit",
+        data={"username": "prof_new", "full_name": "New Prof", "email": "bad-email"},
+        follow_redirects=True,
+    )
+    assert b"valid email address" in res_bad.data
+    assert get_user_by_id(teach_id)["username"] == "prof_old"
+
+
+def test_admin_add_student_requires_email_and_supports_inline_face_registration(client):
+    """Adding a student validates email and supports inline face registration."""
+    admin_id = create_user("admin_faceadd", "Admin@123", "Admin Face", "admin")
+    _login_as(client, admin_id, "admin", "Admin Face", "admin_faceadd")
+
+    # Missing email is rejected
+    res_no_email = client.post(
+        "/admin/users/student/add",
+        data={
+            "username": "2024-CS-70",
+            "full_name": "No Email Student",
+            "email": "",
+            "password": "Pass@1234",
+        },
+        follow_redirects=True,
+    )
+    assert b"Email address is required" in res_no_email.data
+    assert get_user_by_username("2024-CS-70") is None
+
+    # Valid student + inline face capture registers user & face_data together
+    with (
+        patch("admin.admin_routes.extract_single_face_encoding") as mock_extract,
+        patch("admin.admin_routes.save_student_face_image") as mock_save,
+    ):
+        mock_extract.return_value = (np.ones(128, dtype=np.float32).tobytes(), None)
+        mock_save.return_value = "faces/student_inline.jpg"
+        res_ok = client.post(
+            "/admin/users/student/add",
+            data={
+                "username": "2024-CS-71",
+                "full_name": "Face Student",
+                "email": "face@uni.edu",
+                "password": "Pass@1234",
+                "face_image_data": _make_base64_data_url(),
+            },
+            follow_redirects=True,
+        )
+        assert res_ok.status_code == 200
+        assert b"face registered successfully" in res_ok.data
+        stu = get_user_by_username("2024-CS-71")
+        assert stu is not None
+        face_row = query("SELECT * FROM face_data WHERE student_id = ?", (stu["id"],), one=True)
+        assert face_row is not None
+        assert face_row["image_path"] == "faces/student_inline.jpg"
+
+
+def test_admin_subject_code_validation(client):
+    """Subject code rejects invalid formats like numbers-only or too short."""
+    admin_id = create_user("admin_subj", "Admin@123", "Admin Subj", "admin")
+    _login_as(client, admin_id, "admin", "Admin Subj", "admin_subj")
+
+    res_bad = client.post(
+        "/admin/subjects/add",
+        data={"code": "123", "name": "Data Structures", "teacher_id": ""},
+        follow_redirects=True,
+    )
+    assert b"Subject code must be 3 to 15 characters" in res_bad.data
+    assert query("SELECT * FROM subjects WHERE code = '123'", one=True) is None
+
+
+def test_face_and_student_add_pages_show_camera_warnings(client):
+    """Camera cleaning & face visibility warnings appear on registration and attendance pages."""
+    admin_id = create_user("admin_warn", "Admin@123", "Admin Warn", "admin")
+    _login_as(client, admin_id, "admin", "Admin Warn", "admin_warn")
+
+    for path in ("/admin/users/student/add", "/face/register", "/face/attendance"):
+        res = client.get(path)
+        assert res.status_code == 200
+        assert b"clean your camera lens" in res.data
+
+
+def test_teacher_additional_input_validations(client):
+    """Teacher manual edit enforces min reason length and export validates date range."""
+    t_id, sub_id, _, s2_id = _seed_subject_with_students()
+    today_str = date.today().isoformat()
+    _login_as(client, t_id, "teacher", "Prof. Ayesha", "t_m3")
+
+    res_short = client.post(
+        "/teacher/attendance/mark",
+        data={
+            "subject_id": sub_id,
+            "student_id": s2_id,
+            "attendance_date": today_str,
+            "status": "present",
+            "reason": "ok",
+        },
+        follow_redirects=True,
+    )
+    assert b"at least 3 characters" in res_short.data
+
+    res_bad_range = client.get(
+        f"/teacher/export?subject_id={sub_id}&start_date=2026-12-10&end_date=2026-12-01",
+        follow_redirects=True,
+    )
+    assert b"Start date cannot be after end date" in res_bad_range.data
 
 
 if __name__ == "__main__":

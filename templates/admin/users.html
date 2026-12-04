@@ -21,6 +21,9 @@
           <th>{{ "Roll No / Username" if role == "student" else "Username" }}</th>
           <th>Full Name</th>
           <th>Email</th>
+          {% if role == "student" %}
+            <th>Face Data</th>
+          {% endif %}
           <th>Status</th>
           <th>Actions</th>
         </tr>
@@ -31,6 +34,15 @@
           <td class="fw-semibold">{{ u.username }}</td>
           <td>{{ u.full_name }}</td>
           <td>{{ u.email or '<span class="text-muted">-</span>' | safe }}</td>
+          {% if role == "student" %}
+            <td>
+              {% if u.face_image_path %}
+                <span class="badge bg-success-subtle text-success border border-success-subtle">Registered</span>
+              {% else %}
+                <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Pending</span>
+              {% endif %}
+            </td>
+          {% endif %}
           <td>
             {% if u.is_active %}
               <span class="badge bg-success-subtle text-success border border-success-subtle">Active</span>
@@ -39,7 +51,17 @@
             {% endif %}
           </td>
           <td>
-            <div class="d-flex gap-2">
+            <div class="d-flex flex-wrap gap-2">
+              <a class="btn btn-sm btn-outline-primary" href="/admin/users/{{ u.id }}/edit">
+                <i class="bi bi-pencil-square"></i> Edit Profile
+              </a>
+
+              {% if role == "student" %}
+                <a class="btn btn-sm btn-outline-info" href="/face/register?student_id={{ u.id }}">
+                  <i class="bi bi-camera"></i> {{ "Update Face" if u.face_image_path else "Register Face" }}
+                </a>
+              {% endif %}
+
               <form method="post" action="/admin/users/{{ u.id }}/toggle">
                 {% if u.is_active %}
                   <button class="btn btn-sm btn-outline-warning" title="Deactivate user">
@@ -51,40 +73,12 @@
                   </button>
                 {% endif %}
               </form>
-
-              <!-- Reset Password Modal Trigger -->
-              <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#resetModal{{ u.id }}">
-                <i class="bi bi-key"></i> Reset Password
-              </button>
-
-              <!-- Reset Password Modal -->
-              <div class="modal fade" id="resetModal{{ u.id }}" tabindex="-1">
-                <div class="modal-dialog modal-dialog-centered">
-                  <div class="modal-content">
-                    <form method="post" action="/admin/users/{{ u.id }}/reset">
-                      <div class="modal-header">
-                        <h5 class="modal-title">Reset Password for {{ u.full_name }}</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                      </div>
-                      <div class="modal-body">
-                        <label class="form-label">New Password (minimum 6 characters)</label>
-                        <input name="new_password" type="password" class="form-control" required minlength="6">
-                      </div>
-                      <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-primary">Save New Password</button>
-                      </div>
-                    </form>
-                  </div>
-                </div>
-              </div>
-
             </div>
           </td>
         </tr>
       {% else %}
         <tr>
-          <td colspan="5" class="text-center text-muted py-4">
+          <td colspan="{{ 6 if role == 'student' else 5 }}" class="text-center text-muted py-4">
             <i class="bi bi-inbox fs-2 d-block mb-1"></i>
             No {{ role }}s found. Click <strong>Add New {{ role.capitalize() }}</strong> above to create one.
           </td>

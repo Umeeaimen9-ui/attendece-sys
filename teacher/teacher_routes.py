@@ -119,7 +119,7 @@ def _validate_mark_form(teacher_id):
     student_id = request.form.get("student_id", type=int)
     att_date = _parse_iso_date(request.form.get("attendance_date"), None)
     status = (request.form.get("status") or "").strip().lower()
-    reason = (request.form.get("reason") or "").strip()
+    reason = " ".join((request.form.get("reason") or "").strip().split())
 
     error = None
     if not subject_id or not student_id or not att_date:
@@ -130,10 +130,19 @@ def _validate_mark_form(teacher_id):
         error = "Status must be 'present' or 'absent'."
     elif not reason:
         error = "Reason is required when manually editing attendance."
+    elif len(reason) < 3:
+        error = "Reason must be at least 3 characters long."
+    elif len(reason) > 250:
+        error = "Reason cannot exceed 250 characters."
     else:
         enroll_sql = """
-            SELECT 1 FROM enrollments
-            WHERE student_id = ? AND subject_id = ?
+            SELECT 1
+            FROM enrollments e
+            JOIN users u ON u.id = e.student_id
+            WHERE e.student_id = ?
+              AND e.subject_id = ?
+              AND u.role = 'student'
+              AND u.is_active = 1
         """
         if not query(enroll_sql, (student_id, subject_id), one=True):
             error = "Student is not enrolled in this subject."
@@ -276,7 +285,12 @@ def view_attendance(subject_id=None):
         flash("Subject not found or not assigned to you.", "danger")
         return redirect(url_for("teacher.dashboard"))
 
-    selected_date = _parse_iso_date(request.args.get("date"), today_str)
+    raw_date = (request.args.get("date") or "").strip()
+    selected_date = _parse_iso_date(raw_date, None)
+    if raw_date and not selected_date:
+        flash("Invalid date format provided. Showing today's records.", "warning")
+    if not selected_date:
+        selected_date = today_str
     records = _fetch_day_records(selected_subject["id"], selected_date)
 
     summary = {
@@ -356,12 +370,24 @@ def export_excel():
         return redirect(url_for("teacher.dashboard"))
 
     today_str = date.today().isoformat()
-    single_date = _parse_iso_date(request.args.get("date"), today_str)
-    start_date = _parse_iso_date(request.args.get("start_date"), single_date)
-    end_date = _parse_iso_date(request.args.get("end_date"), single_date)
+    raw_date = (request.args.get("date") or "").strip()
+    raw_start = (request.args.get("start_date") or "").strip()
+    raw_end = (request.args.get("end_date") or "").strip()
+
+    single_date = _parse_iso_date(raw_date, None) if raw_date else today_str
+    if raw_date and not single_date:
+        flash("Invalid date format for Excel export.", "danger")
+        return redirect(url_for("teacher.view_attendance", subject_id=subject_id))
+
+    start_date = _parse_iso_date(raw_start, None) if raw_start else single_date
+    end_date = _parse_iso_date(raw_end, None) if raw_end else single_date
+    if (raw_start and not start_date) or (raw_end and not end_date):
+        flash("Invalid start or end date format for Excel export.", "danger")
+        return redirect(url_for("teacher.view_attendance", subject_id=subject_id))
 
     if start_date > end_date:
-        start_date, end_date = end_date, start_date
+        flash("Start date cannot be after end date.", "danger")
+        return redirect(url_for("teacher.view_attendance", subject_id=subject_id))
 
     code = subject["code"]
     if start_date == end_date:

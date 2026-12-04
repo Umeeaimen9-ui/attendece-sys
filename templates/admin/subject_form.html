@@ -12,21 +12,42 @@
       <div class="card-body p-4">
         <form method="post">
           <div class="mb-3">
-            <label class="form-label fw-semibold">Subject Code</label>
-            <input name="code" class="form-control" placeholder="e.g. CS101" value="{{ subject.code if subject else '' }}" required autofocus>
+            <label class="form-label fw-semibold">Subject Code <span class="text-danger">*</span></label>
+            <input
+              name="code"
+              class="form-control text-uppercase"
+              placeholder="e.g. CS101 or CS-101"
+              value="{{ form_data.get('code', '') if form_data else (subject.code if subject else '') }}"
+              minlength="3"
+              maxlength="15"
+              pattern="[A-Za-z0-9-]{3,15}"
+              required
+              autofocus
+            >
+            <div class="form-text">3 to 15 characters, must contain letters and numbers (e.g., CS101, SE-204).</div>
           </div>
 
           <div class="mb-3">
-            <label class="form-label fw-semibold">Subject Name</label>
-            <input name="name" class="form-control" placeholder="e.g. Object Oriented Programming" value="{{ subject.name if subject else '' }}" required>
+            <label class="form-label fw-semibold">Subject Name <span class="text-danger">*</span></label>
+            <input
+              name="name"
+              class="form-control"
+              placeholder="e.g. Object Oriented Programming"
+              value="{{ form_data.get('name', '') if form_data else (subject.name if subject else '') }}"
+              minlength="3"
+              maxlength="100"
+              required
+            >
+            <div class="form-text">3 to 100 characters.</div>
           </div>
 
           <div class="mb-4">
             <label class="form-label fw-semibold">Assigned Teacher</label>
+            {% set current_teacher = (form_data.get('teacher_id') if form_data else (subject.teacher_id if subject else '')) %}
             <select name="teacher_id" class="form-select">
               <option value="">-- Unassigned --</option>
               {% for t in teachers %}
-                <option value="{{ t.id }}" {{ "selected" if subject and subject.teacher_id == t.id }}>
+                <option value="{{ t.id }}" {{ "selected" if current_teacher and (current_teacher | int) == t.id }}>
                   {{ t.full_name }}
                 </option>
               {% endfor %}

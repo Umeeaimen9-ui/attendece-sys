@@ -1,14 +1,81 @@
+"""Authentication, user validation, and password security helpers."""
+
 import hashlib
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from werkzeug.security import generate_password_hash, check_password_hash
-from database.db import query, execute
+from werkzeug.security import check_password_hash, generate_password_hash
+from database.db import execute, query
 
 VALID_ROLES = ("admin", "teacher", "student")
 MIN_PASSWORD_LENGTH = 6
 RESET_TOKEN_TTL_MINUTES = 30
 _TS_FORMAT = "%Y-%m-%d %H:%M:%S"
+
+EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+ROLL_NO_PATTERN = re.compile(r"^[A-Za-z0-9_-]{5,20}$")
+USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9_.-]{3,30}$")
+FULL_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z\s.'-]{1,79}$")
+SPECIAL_CHAR_PATTERN = re.compile(r"[^A-Za-z0-9\s]")
+
+PASSWORD_HINT = (
+    "Password must be at least 8 characters long and include at least "
+    "1 letter, 1 number, and 1 special character (e.g., !@#$%^&*)."
+)
+
+
+def validate_username(username, role):
+    """Validate roll number (student) or username (teacher/admin)."""
+    cleaned = (username or "").strip()
+    if role == "student":
+        if not ROLL_NO_PATTERN.match(cleaned):
+            raise ValueError(
+                "Roll number must be 5 to 20 characters and contain only "
+                "letters, numbers, '-' or '_'."
+            )
+    else:
+        if not USERNAME_PATTERN.match(cleaned):
+            raise ValueError(
+                "Username must be 3 to 30 characters and contain only "
+                "letters, numbers, '.', '-' or '_'."
+            )
+    return cleaned
+
+
+def validate_full_name(full_name):
+    """Validate user's full name."""
+    cleaned = " ".join((full_name or "").strip().split())
+    if len(cleaned) < 2 or len(cleaned) > 80 or not FULL_NAME_PATTERN.match(cleaned):
+        raise ValueError(
+            "Full name must be 2 to 80 characters and contain only letters, "
+            "spaces, '.', '-' or apostrophes."
+        )
+    return cleaned
+
+
+def validate_email(email, required=False):
+    """Validate email address format."""
+    cleaned = (email or "").strip()
+    if not cleaned:
+        if required:
+            raise ValueError("Email address is required.")
+        return None
+    if len(cleaned) > 120 or not EMAIL_PATTERN.match(cleaned):
+        raise ValueError("Please enter a valid email address (e.g., user@university.edu).")
+    return cleaned.lower()
+
+
+def validate_password(password):
+    """Enforce minimum length and complexity (letter, digit, special character)."""
+    if not password or len(password) < 8:
+        raise ValueError(PASSWORD_HINT)
+    has_letter = any(c.isalpha() for c in password)
+    has_digit = any(c.isdigit() for c in password)
+    has_special = bool(SPECIAL_CHAR_PATTERN.search(password))
+    if not (has_letter and has_digit and has_special):
+        raise ValueError(PASSWORD_HINT)
+    return password
 
 
 def get_user_by_username(username):
@@ -21,31 +88,55 @@ def get_user_by_id(user_id):
     return query("SELECT * FROM users WHERE id = ?", (user_id,), one=True)
 
 
-def create_user(username, password, full_name, role, email=None):
+def create_user(username, password, full_name, role, email=None, require_email=False):
     """
-    Creates a new user with a hashed password.
-    Validates role, password length, and uniqueness of username.
+    Create a new user with validated fields and a hashed password.
+    Validates role, username/roll number, full name, email, and password strength.
     """
     if role not in VALID_ROLES:
         raise ValueError(f"Invalid role '{role}'. Must be one of {VALID_ROLES}")
-    if len(password) < MIN_PASSWORD_LENGTH:
-        raise ValueError(f"Password must be at least {MIN_PASSWORD_LENGTH} characters long.")
-    if get_user_by_username(username):
-        raise ValueError(f"Username '{username}' already exists.")
+
+    cleaned_username = validate_username(username, role)
+    cleaned_name = validate_full_name(full_name)
+    cleaned_email = validate_email(email, required=require_email)
+    validate_password(password)
+
+    if get_user_by_username(cleaned_username):
+        raise ValueError(f"Username '{cleaned_username}' already exists.")
 
     hashed_pw = generate_password_hash(password)
     return execute(
         "INSERT INTO users (username, password_hash, full_name, email, role) VALUES (?, ?, ?, ?, ?)",
-        (username, hashed_pw, full_name, email, role),
+        (cleaned_username, hashed_pw, cleaned_name, cleaned_email, role),
+    )
+
+
+def update_user_profile(user_id, username, full_name, email, require_email=True):
+    """Update an existing student or teacher profile with full validation."""
+    user = get_user_by_id(user_id)
+    if not user or user["role"] == "admin":
+        raise ValueError("User not found.")
+
+    cleaned_username = validate_username(username, user["role"])
+    cleaned_name = validate_full_name(full_name)
+    cleaned_email = validate_email(email, required=require_email)
+
+    existing = get_user_by_username(cleaned_username)
+    if existing and existing["id"] != user_id:
+        raise ValueError(f"Username '{cleaned_username}' is already taken.")
+
+    execute(
+        "UPDATE users SET username = ?, full_name = ?, email = ? WHERE id = ?",
+        (cleaned_username, cleaned_name, cleaned_email, user_id),
     )
 
 
 def authenticate(username, password):
     """
-    Validates credentials.
+    Validate credentials.
     Returns the user row if valid and account is active, otherwise None.
     """
-    user = get_user_by_username(username)
+    user = get_user_by_username((username or "").strip())
     if user and user["is_active"] and check_password_hash(user["password_hash"], password):
         return user
     return None

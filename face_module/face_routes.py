@@ -22,6 +22,7 @@ face_bp = Blueprint("face", __name__, url_prefix="/face")
 @role_required("admin", "teacher")
 def register_page():
     """Show all active students and their face registration status."""
+    selected_student_id = request.args.get("student_id", type=int)
     students = query(
         """
         SELECT u.id, u.username, u.full_name, u.email,
@@ -32,7 +33,11 @@ def register_page():
         ORDER BY u.username
         """
     )
-    return render_template("face_module/register_face.html", students=students)
+    return render_template(
+        "face_module/register_face.html",
+        students=students,
+        selected_student_id=selected_student_id,
+    )
 
 
 @face_bp.route("/api/register", methods=["POST"])

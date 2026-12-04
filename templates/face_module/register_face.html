@@ -17,6 +17,13 @@
         <h5 class="mb-0">Capture or Upload Face</h5>
       </div>
       <div class="card-body">
+        <div class="alert alert-warning d-flex align-items-center small mb-3" role="alert">
+          <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+          <div>
+            <strong>Camera Warning:</strong> Please <strong>clean your camera lens</strong>, sit in bright lighting, and <strong>show your face clearly</strong> without glasses or obstructions.
+          </div>
+        </div>
+
         <div id="alertBox" class="alert d-none" role="alert"></div>
 
         <div class="mb-3">
@@ -24,7 +31,7 @@
           <select id="studentSelect" class="form-select">
             <option value="">-- Choose a student --</option>
             {% for s in students %}
-              <option value="{{ s.id }}">
+              <option value="{{ s.id }}" {% if selected_student_id and selected_student_id == s.id %}selected{% endif %}>
                 {{ s.username }} - {{ s.full_name }}
                 {% if s.image_path %}(Registered){% else %}(Not Registered){% endif %}
               </option>

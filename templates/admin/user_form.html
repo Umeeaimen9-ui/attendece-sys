@@ -1,45 +1,170 @@
 {% extends "admin/admin_base.html" %}
 
-{% block title %}Add New {{ role.capitalize() }}{% endblock %}
+{% block title %}{{ "Edit" if user else "Add New" }} {{ role.capitalize() }}{% endblock %}
 
 {% block admin_content %}
 <div class="row justify-content-center">
-  <div class="col-md-8 col-lg-6">
+  <div class="col-md-10 col-lg-8">
     <div class="card shadow-sm">
       <div class="card-header bg-white py-3">
-        <h5 class="fw-bold mb-0">Add New {{ role.capitalize() }}</h5>
+        <h5 class="fw-bold mb-0">{{ "Edit" if user else "Add New" }} {{ role.capitalize() }}</h5>
       </div>
       <div class="card-body p-4">
-        <form method="post">
+        <form method="post" enctype="multipart/form-data">
           <div class="mb-3">
             <label class="form-label fw-semibold">
               {{ "Roll Number (used as login username)" if role == "student" else "Username" }}
             </label>
-            <input name="username" class="form-control" placeholder="{{ 'e.g. 2024-CS-101' if role == 'student' else 'e.g. sir_john' }}" required autofocus>
+            <input
+              name="username"
+              class="form-control"
+              value="{{ form_data.get('username', '') if form_data else '' }}"
+              minlength="{{ 5 if role == 'student' else 3 }}"
+              maxlength="{{ 20 if role == 'student' else 30 }}"
+              pattern="{{ '[A-Za-z0-9_-]{5,20}' if role == 'student' else '[A-Za-z0-9_.-]{3,30}' }}"
+              placeholder="{{ 'e.g. 2024-CS-101' if role == 'student' else 'e.g. sir_john' }}"
+              required
+              autofocus
+            >
+            <div class="form-text">
+              {% if role == "student" %}
+                Roll number must be 5 to 20 characters (letters, numbers, '-' or '_').
+              {% else %}
+                Username must be 3 to 30 characters (letters, numbers, '.', '-' or '_').
+              {% endif %}
+            </div>
           </div>
 
           <div class="mb-3">
             <label class="form-label fw-semibold">Full Name</label>
-            <input name="full_name" class="form-control" placeholder="e.g. John Doe" required>
+            <input
+              name="full_name"
+              class="form-control"
+              value="{{ form_data.get('full_name', '') if form_data else '' }}"
+              minlength="2"
+              maxlength="80"
+              placeholder="e.g. John Doe"
+              required
+            >
+            <div class="form-text">Enter 2 to 80 characters using letters and spaces only.</div>
           </div>
 
           <div class="mb-3">
-            <label class="form-label fw-semibold">Email Address (Optional)</label>
-            <input name="email" type="email" class="form-control" placeholder="e.g. john@university.edu">
+            <label class="form-label fw-semibold">Email Address <span class="text-danger">*</span></label>
+            <input
+              name="email"
+              type="email"
+              class="form-control"
+              value="{{ form_data.get('email', '') if form_data else '' }}"
+              maxlength="120"
+              placeholder="e.g. john@university.edu"
+              required
+            >
+            <div class="form-text">Must be a valid email address (e.g., name@university.edu).</div>
           </div>
 
-          <div class="mb-4">
-            <label class="form-label fw-semibold">Initial Password</label>
-            <input name="password" type="password" class="form-control" placeholder="At least 6 characters" required minlength="6">
-            <div class="form-text">User will use this password to sign in.</div>
-          </div>
+          {% if not user %}
+            <div class="mb-4">
+              <label class="form-label fw-semibold">Initial Password <span class="text-danger">*</span></label>
+              <input
+                name="password"
+                type="password"
+                class="form-control"
+                minlength="8"
+                placeholder="Enter strong password"
+                required
+              >
+              <div class="form-text text-dark">
+                <i class="bi bi-shield-check text-primary me-1"></i>
+                <strong>Password Requirements:</strong> At least <strong>8 characters</strong>, including at least <strong>1 letter</strong>, <strong>1 number</strong>, and <strong>1 special character</strong> (e.g., <code>!@#$%^&amp;*</code>).
+              </div>
+            </div>
+          {% endif %}
+
+          {% if role == "student" and not user %}
+            <div class="card border bg-light mb-4">
+              <div class="card-header bg-primary-subtle text-primary-emphasis fw-semibold">
+                <i class="bi bi-person-bounding-box me-1"></i> Student Face Registration (Capture or Upload)
+              </div>
+              <div class="card-body">
+                <div class="alert alert-warning d-flex align-items-center py-2 small mb-3" role="alert">
+                  <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+                  <div>
+                    <strong>Camera Warning:</strong> Please <strong>clean your camera lens</strong>, ensure bright lighting, and <strong>show the student's face clearly</strong> centered in front of the camera.
+                  </div>
+                </div>
+
+                <input type="hidden" name="face_image_data" id="faceImageData">
+
+                <div class="row g-3 align-items-start">
+                  <div class="col-md-6">
+                    <div class="ratio ratio-4x3 bg-dark rounded overflow-hidden mb-2">
+                      <video id="adminVideo" autoplay playsinline muted class="w-100 h-100 object-fit-cover"></video>
+                    </div>
+                    <canvas id="adminCaptureCanvas" class="d-none"></canvas>
+                    <div class="d-flex gap-2">
+                      <button type="button" id="adminStartCamBtn" class="btn btn-sm btn-outline-secondary">
+                        <i class="bi bi-camera-video me-1"></i>Start Camera
+                      </button>
+                      <button type="button" id="adminCaptureBtn" class="btn btn-sm btn-success flex-grow-1" disabled>
+                        <i class="bi bi-camera me-1"></i>Capture Face
+                      </button>
+                    </div>
+                    <div id="captureStatus" class="small text-muted mt-2">
+                      No webcam frame captured yet.
+                    </div>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label class="form-label fw-semibold small">Or Upload Student Photo (JPG/PNG)</label>
+                    <input type="file" name="face_image" id="faceImageFile" class="form-control form-control-sm" accept="image/*">
+                    <div class="form-text">
+                      Register the student's face right here while adding the student, or leave empty to capture later from <strong>Register Face</strong>.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <script>
+              const adminVideo = document.getElementById("adminVideo");
+              const adminCanvas = document.getElementById("adminCaptureCanvas");
+              const adminStartBtn = document.getElementById("adminStartCamBtn");
+              const adminCaptureBtn = document.getElementById("adminCaptureBtn");
+              const faceDataInput = document.getElementById("faceImageData");
+              const captureStatus = document.getElementById("captureStatus");
+              let adminStream = null;
+
+              adminStartBtn.addEventListener("click", async () => {
+                try {
+                  adminStream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+                  adminVideo.srcObject = adminStream;
+                  adminCaptureBtn.disabled = false;
+                  adminStartBtn.textContent = "Camera Active";
+                  adminStartBtn.disabled = true;
+                } catch (err) {
+                  captureStatus.className = "small text-danger mt-2";
+                  captureStatus.textContent = "Could not access camera: " + err.message;
+                }
+              });
+
+              adminCaptureBtn.addEventListener("click", () => {
+                adminCanvas.width = adminVideo.videoWidth || 640;
+                adminCanvas.height = adminVideo.videoHeight || 480;
+                adminCanvas.getContext("2d").drawImage(adminVideo, 0, 0, adminCanvas.width, adminCanvas.height);
+                faceDataInput.value = adminCanvas.toDataURL("image/jpeg", 0.9);
+                captureStatus.className = "small text-success fw-semibold mt-2";
+                captureStatus.textContent = "Face photo captured! Click Save Student below to register.";
+              });
+            </script>
+          {% endif %}
 
           <div class="d-flex justify-content-between align-items-center">
             <a href="/admin/users/{{ role }}" class="btn btn-outline-secondary">
               <i class="bi bi-arrow-left me-1"></i> Back
             </a>
             <button type="submit" class="btn btn-primary px-4">
-              <i class="bi bi-check2-circle me-1"></i> Save {{ role.capitalize() }}
+              <i class="bi bi-check2-circle me-1"></i> {{ "Update Profile" if user else "Save " + role.capitalize() }}
             </button>
           </div>
         </form>
