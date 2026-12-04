@@ -7,7 +7,7 @@ Our system uses a single-file SQLite database (`database/attendance.db`). Runnin
 
 ### Selected Strategy
 1. **Staged Verification (`development` -> `staging`):** All PRs are tested by GitHub Actions (`ci-cd.yml`) and verified inside a Docker staging container (`docker-compose.staging.yml` on port `5001`, `staging.yml`).
-2. **Scheduled Recreate Deployment (Off-Hours):** During a scheduled maintenance window (when no classes are running), the old container is stopped so zero SQLite writes occur, a verified database backup is taken (`scripts/backup_db.py`), the new Docker container from `main` is built and started on Hugging Face Spaces (`app_port: 5000`), and `/login` is smoke-tested.
+2. **Scheduled Recreate Deployment (Off-Hours):** During a scheduled maintenance window (when no classes are running), the old service instance is replaced so zero SQLite writes occur, a verified database backup is taken (`scripts/backup_db.py`), the new release from `main` is deployed to **Render** via `.github/workflows/ci-cd.yml` (`RENDER_DEPLOY_HOOK_URL`), and `/login` is smoke-tested (`PRODUCTION_URL`).
 3. **Pilot Rollout:** Face recognition attendance (`face_module/`) is rolled out first to one pilot subject/class alongside manual teacher verification before full-campus rollout.
 4. **Rollback:** Revert to the previous Git tag and restore the pre-deploy database snapshot with `scripts/restore_db.py`.
 
@@ -24,7 +24,7 @@ Our system uses a single-file SQLite database (`database/attendance.db`). Runnin
 | **CI-05** | `docker-compose.staging.yml` | Local Staging Config (M1/M4) | Controlled (Git) |
 | **CI-06** | `Procfile` | Process Definition (M1) | Controlled (Git) |
 | **CI-07** | `.gitignore` | Ignore Rules (M1) | Controlled (Git) |
-| **CI-08** | `README.md` | Project Docs & HF Metadata (All) | Controlled (Git) |
+| **CI-08** | `README.md` | Project Overview & Setup Guide (All) | Controlled (Git) |
 | **CI-10 – CI-12** | `.github/workflows/ci-cd.yml`, `staging.yml` | CI/CD & Staging Pipelines (M1/M4) | Controlled (Git) |
 | **CI-20 – CI-22** | `database/__init__.py`, `database/db.py` | SQLite Schema & Helpers (M1) | Controlled (Git) |
 | **CI-30 – CI-34** | `authentication/*` | Auth Service, Routes & Decorators (M1) | Controlled (Git) |

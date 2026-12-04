@@ -13,7 +13,7 @@ from database.db import execute
 
 
 def _make_user(email="stu@example.com"):
-    return create_user("2024-CS-01", "oldpass1", "Stu Dent", "student", email=email)
+    return create_user("2024-CS-01", "OldPass@1", "Stu Dent", "student", email=email)
 
 
 def test_forgot_password_page_renders(client):
@@ -59,12 +59,12 @@ def test_reset_password_route_changes_password(client):
 
     response = client.post(
         f"/reset-password/{token}",
-        data={"password": "newpass1", "confirm_password": "newpass1"},
+        data={"password": "NewPass@1", "confirm_password": "NewPass@1"},
     )
     assert response.status_code == 302
     assert "/login" in response.headers["Location"]
-    assert authenticate("2024-CS-01", "newpass1") is not None
-    assert authenticate("2024-CS-01", "oldpass1") is None
+    assert authenticate("2024-CS-01", "NewPass@1") is not None
+    assert authenticate("2024-CS-01", "OldPass@1") is None
     # Token is single-use
     assert get_valid_reset_token(token) is None
 
@@ -73,10 +73,10 @@ def test_reset_password_mismatch_rejected(client):
     token = create_password_reset_token(_make_user())
     response = client.post(
         f"/reset-password/{token}",
-        data={"password": "newpass1", "confirm_password": "different"},
+        data={"password": "NewPass@1", "confirm_password": "different"},
     )
     assert response.status_code == 400
-    assert authenticate("2024-CS-01", "oldpass1") is not None
+    assert authenticate("2024-CS-01", "OldPass@1") is not None
 
 
 def test_reset_password_short_password_rejected():

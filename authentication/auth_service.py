@@ -1,4 +1,4 @@
-"""Authentication, user validation, and password security helpers."""
+"""Authentication, user validation, password security, and reset-token helpers."""
 
 import hashlib
 import re
@@ -9,7 +9,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from database.db import execute, query
 
 VALID_ROLES = ("admin", "teacher", "student")
-MIN_PASSWORD_LENGTH = 6
+MIN_PASSWORD_LENGTH = 8
 RESET_TOKEN_TTL_MINUTES = 30
 _TS_FORMAT = "%Y-%m-%d %H:%M:%S"
 
@@ -20,7 +20,7 @@ FULL_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z\s.'-]{1,79}$")
 SPECIAL_CHAR_PATTERN = re.compile(r"[^A-Za-z0-9\s]")
 
 PASSWORD_HINT = (
-    "Password must be at least 8 characters long and include at least "
+    f"Password must be at least {MIN_PASSWORD_LENGTH} characters long and include at least "
     "1 letter, 1 number, and 1 special character (e.g., !@#$%^&*)."
 )
 
@@ -68,7 +68,7 @@ def validate_email(email, required=False):
 
 def validate_password(password):
     """Enforce minimum length and complexity (letter, digit, special character)."""
-    if not password or len(password) < 8:
+    if not password or len(password) < MIN_PASSWORD_LENGTH:
         raise ValueError(PASSWORD_HINT)
     has_letter = any(c.isalpha() for c in password)
     has_digit = any(c.isdigit() for c in password)
@@ -208,10 +208,9 @@ def get_valid_reset_token(token):
 def reset_password_with_token(token, new_password):
     """
     Set a new password using a reset token, then consume the token.
-    Raises ValueError if the token is invalid/expired or the password is too short.
+    Raises ValueError if the token is invalid/expired or the password is weak.
     """
-    if len(new_password or "") < MIN_PASSWORD_LENGTH:
-        raise ValueError(f"Password must be at least {MIN_PASSWORD_LENGTH} characters long.")
+    validate_password(new_password)
     row = get_valid_reset_token(token)
     if row is None:
         raise ValueError("This password reset link is invalid or has expired.")
@@ -220,7 +219,6 @@ def reset_password_with_token(token, new_password):
         "UPDATE users SET password_hash = ? WHERE id = ?",
         (generate_password_hash(new_password), row["user_id"]),
     )
-    # Consume this token and any other outstanding tokens for the user
     execute(
         "UPDATE password_reset_tokens SET used = 1 WHERE user_id = ?",
         (row["user_id"],),

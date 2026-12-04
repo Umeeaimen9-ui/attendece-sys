@@ -1,13 +1,3 @@
----
-title: Smart Attendance System
-emoji: 📸
-colorFrom: blue
-colorTo: green
-sdk: docker
-app_port: 5000
-pinned: false
----
-
 # Smart Attendance System using Face Recognition
 
 A web-based Smart Attendance Management System built with **Python**, **Flask**, **SQLite**, **OpenCV (YuNet & SFace)**, and **Bootstrap 5**. The system automates classroom attendance via live webcam face recognition while providing dedicated portals for **Admins**, **Teachers**, and **Students**.
@@ -32,11 +22,11 @@ attendece-sys/                         [CI-00] Root Project Baseline
 ├── main.py                            [CI-01] Flask app factory, _ensure_default_admin & blueprints
 ├── create_admin.py                    [CI-02] Interactive CLI script to create initial Admin
 ├── requirements.txt                   [CI-03] Pinned Python dependencies
-├── Dockerfile                         [CI-04] Production/HF Docker image (Gunicorn on port 5000)
+├── Dockerfile                         [CI-04] Production/staging Docker image (Gunicorn)
 ├── docker-compose.staging.yml         [CI-05] Local staging deployment on port 5001
-├── Procfile                           [CI-06] Gunicorn process definition
+├── Procfile                           [CI-06] Render Gunicorn process definition
 ├── .gitignore                         [CI-07] Excludes runtime/non-CI items (.venv, *.db, backups)
-├── README.md                          [CI-08] HF Spaces config, overview & setup guide
+├── README.md                          [CI-08] Project overview, setup & CI/CD guide
 ├── .github/workflows/                 [CI-10] Automation Pipelines
 │   ├── ci-cd.yml                      [CI-11] Lint, security check, pytest + coverage, Docker/ZIP build
 │   └── staging.yml                    [CI-12] Staging test report, Docker build & smoke checks
@@ -121,4 +111,4 @@ The staging container runs on **`http://127.0.0.1:5001`**.
   1. **Lint & Security**: Runs `flake8` critical checks and verifies no `.db` or `.env` files are tracked in Git.
   2. **Pytest & Coverage**: Boots `create_app()` and runs the full `pytest` suite with coverage.
   3. **Build Artifact**: Builds the Docker image and packages `attendance-system-v2.zip` on `development` and `main`.
-  4. **Production Deploy (`main` only)**: Deployed to **Hugging Face Spaces (Docker SDK, `app_port: 5000`)** using a **Scheduled Recreate + Pilot Rollout** strategy (see `docs/scm_and_deployment.md`).
+  4. **Production Deploy (`main` only)**: Triggers `RENDER_DEPLOY_HOOK_URL` to deploy on **Render** using a **Scheduled Recreate + Pilot Rollout** strategy (see `docs/scm_and_deployment.md`), then verifies `GET /login` returns HTTP `200` at `PRODUCTION_URL`.
