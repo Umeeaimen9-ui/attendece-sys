@@ -3,7 +3,7 @@
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
-  <h3 class="mb-0"><i class="bi bi-person-bounding-box me-2"></i>Register Student Face</h3>
+  <h3 class="mb-0"><i class="bi bi-person-bounding-box me-2"></i>Register / Update Face</h3>
   <div class="d-flex gap-2">
     <a href="/face/attendance" class="btn btn-outline-primary btn-sm">Go to Attendance Scanner</a>
     <a href="/" class="btn btn-outline-secondary btn-sm">Back to Dashboard</a>
@@ -14,17 +14,19 @@
   <div class="col-lg-6">
     <div class="card shadow-sm">
       <div class="card-header bg-primary text-white">
-        <h5 class="mb-0">Capture or Upload Face</h5>
+        <h5 class="mb-0">Capture, Preview &amp; Register Face</h5>
       </div>
       <div class="card-body">
         <div id="alertBox" class="alert d-none" role="alert"></div>
 
         <div class="mb-3">
-          <label for="studentSelect" class="form-label fw-semibold">Select Student</label>
-          <select id="studentSelect" class="form-select">
-            <option value="">-- Choose a student --</option>
+          <label for="studentSelect" class="form-label fw-semibold">Student</label>
+          <select id="studentSelect" class="form-select" {% if session.get("role") == "student" %}disabled{% endif %}>
+            {% if session.get("role") != "student" %}
+              <option value="">-- Choose a student --</option>
+            {% endif %}
             {% for s in students %}
-              <option value="{{ s.id }}">
+              <option value="{{ s.id }}" {% if session.get("role") == "student" %}selected{% endif %}>
                 {{ s.username }} - {{ s.full_name }}
                 {% if s.image_path %}(Registered){% else %}(Not Registered){% endif %}
               </option>
@@ -47,14 +49,25 @@
 
         <div class="tab-content">
           <div class="tab-pane fade show active" id="webcamTab">
-            <div class="ratio ratio-4x3 bg-dark rounded overflow-hidden mb-3">
+            <div class="ratio ratio-4x3 bg-dark rounded overflow-hidden mb-3 position-relative">
               <video id="video" autoplay playsinline muted class="w-100 h-100 object-fit-cover"></video>
+              <img id="webcamPreviewImg" alt="Captured Face Preview" class="w-100 h-100 object-fit-cover d-none">
             </div>
             <canvas id="captureCanvas" class="d-none"></canvas>
-            <div class="d-flex gap-2">
+
+            <div id="webcamCaptureControls" class="d-flex gap-2">
               <button id="startCamBtn" class="btn btn-outline-secondary" type="button">Start Camera</button>
-              <button id="captureSaveBtn" class="btn btn-success flex-grow-1" type="button" disabled>
-                Capture &amp; Register Face
+              <button id="capturePreviewBtn" class="btn btn-primary flex-grow-1" type="button" disabled>
+                <i class="bi bi-camera me-1"></i>Capture Preview
+              </button>
+            </div>
+
+            <div id="webcamConfirmControls" class="d-flex gap-2 d-none">
+              <button id="retakeBtn" class="btn btn-outline-warning" type="button">
+                <i class="bi bi-arrow-counterclockwise me-1"></i>Retake
+              </button>
+              <button id="confirmWebcamBtn" class="btn btn-success flex-grow-1" type="button">
+                <i class="bi bi-check2-circle me-1"></i>Confirm &amp; Register Face
               </button>
             </div>
           </div>
@@ -65,7 +78,18 @@
                 <label for="imageFile" class="form-label">Select Face Photo (JPG/PNG)</label>
                 <input type="file" id="imageFile" class="form-control" accept="image/*" required>
               </div>
-              <button type="submit" class="btn btn-success w-100">Upload &amp; Register Face</button>
+              <div id="uploadPreviewWrapper" class="mb-3 d-none">
+                <label class="form-label fw-semibold">Preview Before Registration</label>
+                <div class="ratio ratio-4x3 bg-dark rounded overflow-hidden">
+                  <img id="uploadPreviewImg" alt="Upload Face Preview" class="w-100 h-100 object-fit-cover">
+                </div>
+              </div>
+              <div class="d-flex gap-2">
+                <button type="button" id="clearUploadBtn" class="btn btn-outline-warning d-none">Choose Another</button>
+                <button type="submit" id="confirmUploadBtn" class="btn btn-success flex-grow-1">
+                  <i class="bi bi-check2-circle me-1"></i>Confirm &amp; Register Face
+                </button>
+              </div>
             </form>
           </div>
         </div>
@@ -76,13 +100,14 @@
   <div class="col-lg-6">
     <div class="card shadow-sm">
       <div class="card-header bg-dark text-white">
-        <h5 class="mb-0">Student Face Registration Status</h5>
+        <h5 class="mb-0">Face Registration Status</h5>
       </div>
       <div class="card-body p-0">
         <div class="table-responsive">
           <table class="table table-hover mb-0 align-middle">
             <thead class="table-light">
               <tr>
+                <th>Photo</th>
                 <th>Roll No</th>
                 <th>Name</th>
                 <th>Status</th>
@@ -92,6 +117,13 @@
             <tbody>
               {% for s in students %}
               <tr>
+                <td>
+                  {% if s.image_path %}
+                    <img src="/static/{{ s.image_path }}" alt="{{ s.full_name }}" class="rounded border" style="width: 44px; height: 44px; object-fit: cover;">
+                  {% else %}
+                    <span class="text-muted small">-</span>
+                  {% endif %}
+                </td>
                 <td>{{ s.username }}</td>
                 <td>{{ s.full_name }}</td>
                 <td>
@@ -105,7 +137,7 @@
               </tr>
               {% else %}
               <tr>
-                <td colspan="4" class="text-center text-muted py-3">No active students found.</td>
+                <td colspan="5" class="text-center text-muted py-3">No active students found.</td>
               </tr>
               {% endfor %}
             </tbody>
@@ -118,12 +150,23 @@
 
 <script>
 const video = document.getElementById("video");
+const webcamPreviewImg = document.getElementById("webcamPreviewImg");
 const canvas = document.getElementById("captureCanvas");
 const startCamBtn = document.getElementById("startCamBtn");
-const captureSaveBtn = document.getElementById("captureSaveBtn");
+const capturePreviewBtn = document.getElementById("capturePreviewBtn");
+const webcamCaptureControls = document.getElementById("webcamCaptureControls");
+const webcamConfirmControls = document.getElementById("webcamConfirmControls");
+const retakeBtn = document.getElementById("retakeBtn");
+const confirmWebcamBtn = document.getElementById("confirmWebcamBtn");
 const studentSelect = document.getElementById("studentSelect");
 const alertBox = document.getElementById("alertBox");
+const imageFile = document.getElementById("imageFile");
+const uploadPreviewWrapper = document.getElementById("uploadPreviewWrapper");
+const uploadPreviewImg = document.getElementById("uploadPreviewImg");
+const clearUploadBtn = document.getElementById("clearUploadBtn");
+
 let stream = null;
+let capturedDataUrl = null;
 
 function showAlert(message, type) {
   alertBox.className = `alert alert-${type}`;
@@ -135,7 +178,7 @@ startCamBtn.addEventListener("click", async () => {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
     video.srcObject = stream;
-    captureSaveBtn.disabled = false;
+    capturePreviewBtn.disabled = false;
     startCamBtn.textContent = "Camera Active";
     startCamBtn.disabled = true;
   } catch (err) {
@@ -143,50 +186,95 @@ startCamBtn.addEventListener("click", async () => {
   }
 });
 
-captureSaveBtn.addEventListener("click", async () => {
-  const studentId = studentSelect.value;
-  if (!studentId) {
-    showAlert("Please select a student first.", "warning");
+capturePreviewBtn.addEventListener("click", () => {
+  if (!studentSelect.value) {
+    showAlert("Invalid input: Please select a student first.", "warning");
     return;
   }
-
   canvas.width = video.videoWidth || 640;
   canvas.height = video.videoHeight || 480;
   canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-  const imageData = canvas.toDataURL("image/jpeg", 0.9);
+  capturedDataUrl = canvas.toDataURL("image/jpeg", 0.9);
 
-  captureSaveBtn.disabled = true;
-  captureSaveBtn.textContent = "Processing...";
+  webcamPreviewImg.src = capturedDataUrl;
+  video.classList.add("d-none");
+  webcamPreviewImg.classList.remove("d-none");
+  webcamCaptureControls.classList.add("d-none");
+  webcamConfirmControls.classList.remove("d-none");
+  showAlert("Preview ready. Check your image, then click Confirm & Register Face or Retake.", "info");
+});
+
+retakeBtn.addEventListener("click", () => {
+  capturedDataUrl = null;
+  webcamPreviewImg.classList.add("d-none");
+  video.classList.remove("d-none");
+  webcamConfirmControls.classList.add("d-none");
+  webcamCaptureControls.classList.remove("d-none");
+  alertBox.classList.add("d-none");
+});
+
+confirmWebcamBtn.addEventListener("click", async () => {
+  const studentId = studentSelect.value;
+  if (!studentId || !capturedDataUrl) {
+    showAlert("Invalid input, registration failed: Select a student and capture a preview first.", "warning");
+    return;
+  }
+  confirmWebcamBtn.disabled = true;
+  confirmWebcamBtn.textContent = "Registering...";
 
   try {
     const res = await fetch("/face/api/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ student_id: studentId, image: imageData })
+      body: JSON.stringify({ student_id: studentId, image: capturedDataUrl })
     });
     const data = await res.json();
     showAlert(data.message, data.success ? "success" : "danger");
     if (data.success) setTimeout(() => location.reload(), 1200);
   } catch (err) {
-    showAlert("Request failed: " + err.message, "danger");
+    showAlert("Invalid input, registration failed: " + err.message, "danger");
   } finally {
-    captureSaveBtn.disabled = false;
-    captureSaveBtn.textContent = "Capture & Register Face";
+    confirmWebcamBtn.disabled = false;
+    confirmWebcamBtn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Confirm &amp; Register Face';
   }
+});
+
+imageFile.addEventListener("change", () => {
+  const file = imageFile.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    uploadPreviewImg.src = ev.target.result;
+    uploadPreviewWrapper.classList.remove("d-none");
+    clearUploadBtn.classList.remove("d-none");
+    showAlert("Preview ready. Verify the photo and click Confirm & Register Face.", "info");
+  };
+  reader.readAsDataURL(file);
+});
+
+clearUploadBtn.addEventListener("click", () => {
+  imageFile.value = "";
+  uploadPreviewImg.src = "";
+  uploadPreviewWrapper.classList.add("d-none");
+  clearUploadBtn.classList.add("d-none");
+  alertBox.classList.add("d-none");
 });
 
 document.getElementById("uploadForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const studentId = studentSelect.value;
-  const fileInput = document.getElementById("imageFile");
   if (!studentId) {
-    showAlert("Please select a student first.", "warning");
+    showAlert("Invalid input, registration failed: Please select a student first.", "warning");
+    return;
+  }
+  if (!imageFile.files[0]) {
+    showAlert("Invalid input, registration failed: Please choose an image file.", "warning");
     return;
   }
 
   const formData = new FormData();
   formData.append("student_id", studentId);
-  formData.append("image", fileInput.files[0]);
+  formData.append("image", imageFile.files[0]);
 
   try {
     const res = await fetch("/face/api/register", { method: "POST", body: formData });
@@ -194,7 +282,7 @@ document.getElementById("uploadForm").addEventListener("submit", async (e) => {
     showAlert(data.message, data.success ? "success" : "danger");
     if (data.success) setTimeout(() => location.reload(), 1200);
   } catch (err) {
-    showAlert("Upload failed: " + err.message, "danger");
+    showAlert("Invalid input, registration failed: " + err.message, "danger");
   }
 });
 </script>

@@ -25,10 +25,16 @@
           </div>
 
           <div class="mb-4">
-            <label class="form-label fw-semibold">Password</label>
+            <div class="d-flex justify-content-between align-items-baseline">
+              <label class="form-label fw-semibold">Password</label>
+              <a href="/forgot-password" class="small text-decoration-none">Forgot password?</a>
+            </div>
             <div class="input-group">
               <span class="input-group-text"><i class="bi bi-lock"></i></span>
-              <input name="password" type="password" class="form-control" placeholder="Enter password" required>
+              <input id="loginPassword" name="password" type="password" class="form-control" placeholder="Enter password" required>
+              <button type="button" class="btn btn-outline-secondary" id="toggleLoginPw" aria-label="Show or hide password">
+                <i class="bi bi-eye" id="toggleLoginIcon"></i>
+              </button>
             </div>
           </div>
 
@@ -44,4 +50,14 @@
     </div>
   </div>
 </div>
+
+<script>
+document.getElementById("toggleLoginPw").addEventListener("click", () => {
+  const inp = document.getElementById("loginPassword");
+  const icon = document.getElementById("toggleLoginIcon");
+  const show = inp.type === "password";
+  inp.type = show ? "text" : "password";
+  icon.className = show ? "bi bi-eye-slash" : "bi bi-eye";
+});
+</script>
 {% endblock %}
