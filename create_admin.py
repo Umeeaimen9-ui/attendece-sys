@@ -21,10 +21,10 @@ def main():
     email = input("Admin email (optional, press Enter to skip): ").strip() or None
 
     password = getpass("Password (minimum 6 characters): ")
-    if len(password) < 6:
-        print("Error: Password must be at least 6 characters.")
+    password = getpass("Password (exact 8 characters): ")
+    if len(password) != 8:
+        print("Error: Password must be exactly 8 characters.")
         return
-
     confirm = getpass("Confirm Password: ")
     if password != confirm:
         print("Error: Passwords do not match.")

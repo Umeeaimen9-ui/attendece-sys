@@ -27,4 +27,4 @@ RUN mkdir -p database static/faces face_module/models backups && \
 EXPOSE 5000
 
 # Auto-seed initial admin if DB has none, then start Gunicorn
-CMD python -c 'import os; from database.db import init_db, query; from authentication.auth_service import create_user; init_db(); not query("SELECT 1 FROM users WHERE role = ? LIMIT 1", ("admin",)) and create_user(os.environ.get("DEFAULT_ADMIN_USER", "admin"), os.environ.get("DEFAULT_ADMIN_PASS", "Admin@12345"), "System Admin", "admin", None)' && gunicorn main:app --bind 0.0.0.0:${PORT:-5000} --workers 1 --threads 4 --timeout 120
+CMD python -c 'import os; from database.db import init_db, query; from authentication.auth_service import create_user; init_db(); not query("SELECT 1 FROM users WHERE role = ? LIMIT 1", ("admin",)) and create_user(os.environ.get("DEFAULT_ADMIN_USER", "admin"), os.environ.get("DEFAULT_ADMIN_PASS", "Admin@12"), "System Admin", "admin", None)' && gunicorn main:app --bind 0.0.0.0:${PORT:-5000} --workers 1 --threads 4 --timeout 120 

@@ -5,7 +5,7 @@ import sqlite3
 from datetime import datetime
 from flask import Blueprint, current_app, jsonify, render_template, request, session
 
-from authentication.decorators import login_required, role_required
+from authentication.decorators import login_required
 from database.db import execute, query
 from face_module.face_utils import (
     decode_base64_image,
@@ -19,24 +19,42 @@ face_bp = Blueprint("face", __name__, url_prefix="/face")
 
 
 @face_bp.route("/register", methods=["GET"])
-@role_required("admin", "teacher")
+@login_required
 def register_page():
-    """Show all active students and their face registration status."""
-    students = query(
-        """
-        SELECT u.id, u.username, u.full_name, u.email,
-               fd.image_path, fd.registered_at
-        FROM users u
-        LEFT JOIN face_data fd ON fd.student_id = u.id
-        WHERE u.role = 'student' AND u.is_active = 1
-        ORDER BY u.username
-        """
-    )
+    """Show student face registration status (students see only their own account)."""
+    role = session.get("role")
+    user_id = session.get("user_id")
+
+    if role == "student":
+        students = query(
+            """
+            SELECT u.id, u.username, u.full_name, u.email,
+                   fd.image_path, fd.registered_at
+            FROM users u
+            LEFT JOIN face_data fd ON fd.student_id = u.id
+            WHERE u.id = ? AND u.role = 'student' AND u.is_active = 1
+            """,
+            (user_id,),
+        )
+    elif role in ("admin", "teacher"):
+        students = query(
+            """
+            SELECT u.id, u.username, u.full_name, u.email,
+                   fd.image_path, fd.registered_at
+            FROM users u
+            LEFT JOIN face_data fd ON fd.student_id = u.id
+            WHERE u.role = 'student' AND u.is_active = 1
+            ORDER BY u.username
+            """
+        )
+    else:
+        return jsonify({"success": False, "message": "Forbidden"}), 403
+
     return render_template("face_module/register_face.html", students=students)
 
 
 @face_bp.route("/api/register", methods=["POST"])
-@role_required("admin", "teacher")
+@login_required
 def api_register_face():
     """Register or update a student's face encoding from webcam or uploaded image."""
     if request.is_json:
@@ -54,12 +72,18 @@ def api_register_face():
         )
 
     if not student_id:
-        return jsonify({"success": False, "message": "Please select a student."}), 400
+        return jsonify({"success": False, "message": "Invalid input, registration failed: Please select a student."}), 400
 
     try:
         student_id = int(student_id)
     except ValueError:
-        return jsonify({"success": False, "message": "Invalid student ID."}), 400
+        return jsonify({"success": False, "message": "Invalid input, registration failed: Invalid student ID."}), 400
+
+    role = session.get("role")
+    if role == "student" and student_id != session.get("user_id"):
+        return jsonify({"success": False, "message": "Students can only register or recapture their own face."}), 403
+    if role not in ("admin", "teacher", "student"):
+        return jsonify({"success": False, "message": "Forbidden."}), 403
 
     student = query(
         "SELECT id, username, full_name FROM users WHERE id = ? AND role = 'student'",
@@ -67,11 +91,11 @@ def api_register_face():
         one=True,
     )
     if not student:
-        return jsonify({"success": False, "message": "Student not found."}), 404
+        return jsonify({"success": False, "message": "Invalid input, registration failed: Student not found."}), 404
 
     encoding_bytes, error = extract_single_face_encoding(bgr_image)
     if error:
-        return jsonify({"success": False, "message": error}), 400
+        return jsonify({"success": False, "message": f"Invalid input, registration failed: {error}"}), 400
 
     faces_dir = os.path.join(current_app.root_path, "static", "faces")
     image_rel_path = save_student_face_image(bgr_image, student_id, faces_dir)
