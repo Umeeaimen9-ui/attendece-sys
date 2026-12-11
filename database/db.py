@@ -18,6 +18,16 @@ CREATE TABLE IF NOT EXISTS users (
     created_at    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Member 1 (Auth): One-time password reset tokens (only the SHA-256 hash is stored)
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES users(id),
+    token_hash  TEXT NOT NULL UNIQUE,
+    expires_at  TEXT NOT NULL,               -- UTC, format: 'YYYY-MM-DD HH:MM:SS'
+    used        INTEGER NOT NULL DEFAULT 0,  -- 1 once the token has been consumed
+    created_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Member 1 (Admin): Subjects managed by Admin, taught by Teachers
 CREATE TABLE IF NOT EXISTS subjects (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
