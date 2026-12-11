@@ -10,35 +10,104 @@
         <h5 class="fw-bold mb-0">Add New {{ role.capitalize() }}</h5>
       </div>
       <div class="card-body p-4">
-        <form method="post">
+        <div id="formErrorBanner" class="alert alert-danger d-none" role="alert">
+          <i class="bi bi-exclamation-triangle me-1"></i>
+          <strong>Invalid input, registration failed.</strong> Please fix the highlighted field(s) below.
+        </div>
+
+        <form method="post" id="userForm" novalidate>
+          <!-- Username / Roll Number -->
           <div class="mb-3">
-            <label class="form-label fw-semibold">
+            <label for="usernameInput" class="form-label fw-semibold">
               {{ "Roll Number (used as login username)" if role == "student" else "Username" }}
             </label>
-            <input name="username" class="form-control" placeholder="{{ 'e.g. 2024-CS-101' if role == 'student' else 'e.g. sir_john' }}" required autofocus>
+            <input
+              id="usernameInput"
+              name="username"
+              maxlength="30"
+              value="{{ form_data.get('username', '') if form_data else '' }}"
+              class="form-control {{ 'is-invalid' if errors and errors.get('username') }}"
+              placeholder="{{ 'e.g. 2024-CS-101' if role == 'student' else 'e.g. sir_john' }}"
+              required
+              autofocus
+            >
+            <div id="usernameError" class="invalid-feedback">
+              {{ errors.get('username', '') if errors else '' }}
+            </div>
           </div>
 
+          <!-- Full Name -->
           <div class="mb-3">
-            <label class="form-label fw-semibold">Full Name</label>
-            <input name="full_name" class="form-control" placeholder="e.g. John Doe" required>
+            <label for="fullNameInput" class="form-label fw-semibold">Full Name</label>
+            <input
+              id="fullNameInput"
+              name="full_name"
+              maxlength="80"
+              value="{{ form_data.get('full_name', '') if form_data else '' }}"
+              class="form-control {{ 'is-invalid' if errors and errors.get('full_name') }}"
+              placeholder="e.g. John Doe"
+              required
+            >
+            <div id="fullNameError" class="invalid-feedback">
+              {{ errors.get('full_name', '') if errors else '' }}
+            </div>
           </div>
 
+          <!-- Email Address -->
           <div class="mb-3">
-            <label class="form-label fw-semibold">Email Address (Optional)</label>
-            <input name="email" type="email" class="form-control" placeholder="e.g. john@university.edu">
+            <label for="emailInput" class="form-label fw-semibold">Email Address (Optional)</label>
+            <input
+              id="emailInput"
+              name="email"
+              type="email"
+              inputmode="email"
+              maxlength="254"
+              value="{{ form_data.get('email', '') if form_data else '' }}"
+              class="form-control {{ 'is-invalid' if errors and errors.get('email') }}"
+              placeholder="e.g. student.name@university.edu"
+            >
+            <div id="emailError" class="invalid-feedback">
+              {{ errors.get('email', '') if errors else '' }}
+            </div>
           </div>
 
+          <!-- Password (Exact 8 characters + Eye toggle) -->
           <div class="mb-4">
-            <label class="form-label fw-semibold">Initial Password</label>
-            <input name="password" type="password" class="form-control" placeholder="At least 6 characters" required minlength="6">
-            <div class="form-text">User will use this password to sign in.</div>
+            <label for="passwordInput" class="form-label fw-semibold">Password</label>
+            <div class="input-group has-validation">
+              <input
+                id="passwordInput"
+                name="password"
+                type="password"
+                minlength="8"
+                maxlength="8"
+                class="form-control {{ 'is-invalid' if errors and errors.get('password') }}"
+                placeholder="Enter exactly 8 characters"
+                required
+              >
+              <button
+                class="btn btn-outline-secondary"
+                type="button"
+                id="togglePasswordBtn"
+                aria-label="Show or hide password"
+              >
+                <i class="bi bi-eye" id="togglePasswordIcon"></i>
+              </button>
+              <div id="passwordError" class="invalid-feedback">
+                {{ errors.get('password', '') if errors else '' }}
+              </div>
+            </div>
+            <div class="form-text d-flex justify-content-between">
+              <span>Password must be <strong>exact 8 characters</strong>.</span>
+              <span id="passwordCount">0 / 8</span>
+            </div>
           </div>
 
           <div class="d-flex justify-content-between align-items-center">
             <a href="/admin/users/{{ role }}" class="btn btn-outline-secondary">
               <i class="bi bi-arrow-left me-1"></i> Back
             </a>
-            <button type="submit" class="btn btn-primary px-4">
+            <button type="submit" id="saveUserBtn" class="btn btn-primary px-4">
               <i class="bi bi-check2-circle me-1"></i> Save {{ role.capitalize() }}
             </button>
           </div>
@@ -47,4 +116,131 @@
     </div>
   </div>
 </div>
+
+<script>
+(function () {
+  const form = document.getElementById("userForm");
+  const banner = document.getElementById("formErrorBanner");
+  const usernameInput = document.getElementById("usernameInput");
+  const fullNameInput = document.getElementById("fullNameInput");
+  const emailInput = document.getElementById("emailInput");
+  const passwordInput = document.getElementById("passwordInput");
+  const passwordCount = document.getElementById("passwordCount");
+  const toggleBtn = document.getElementById("togglePasswordBtn");
+  const toggleIcon = document.getElementById("togglePasswordIcon");
+
+  const USERNAME_RE = /^[A-Za-z0-9_-]{3,30}$/;
+  const FULL_NAME_RE = /^[A-Za-z]+(?: [A-Za-z]+)*$/;
+  const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+
+  function setFieldState(input, errorEl, message) {
+    if (message) {
+      input.classList.add("is-invalid");
+      input.classList.remove("is-valid");
+      errorEl.textContent = message;
+      return false;
+    }
+    input.classList.remove("is-invalid");
+    input.classList.add("is-valid");
+    errorEl.textContent = "";
+    return true;
+  }
+
+  function validateUsername() {
+    const val = usernameInput.value.trim();
+    const errEl = document.getElementById("usernameError");
+    if (!val) return setFieldState(usernameInput, errEl, "Username / Roll Number is required.");
+    if (!USERNAME_RE.test(val)) {
+      return setFieldState(
+        usernameInput,
+        errEl,
+        "Use 3-30 characters: letters, numbers, '-' or '_' only (no spaces or special characters)."
+      );
+    }
+    return setFieldState(usernameInput, errEl, "");
+  }
+
+  function validateFullName() {
+    const val = fullNameInput.value.trim();
+    const errEl = document.getElementById("fullNameError");
+    if (!val) return setFieldState(fullNameInput, errEl, "Full name is required.");
+    if (val.length < 2 || val.length > 80) {
+      return setFieldState(fullNameInput, errEl, "Full name must be between 2 and 80 characters.");
+    }
+    if (!FULL_NAME_RE.test(val)) {
+      return setFieldState(
+        fullNameInput,
+        errEl,
+        "Full name must contain only letters and single spaces (no numbers or special characters)."
+      );
+    }
+    return setFieldState(fullNameInput, errEl, "");
+  }
+
+  function validateEmail() {
+    const val = emailInput.value.trim();
+    const errEl = document.getElementById("emailError");
+    if (!val) {
+      emailInput.classList.remove("is-invalid", "is-valid");
+      errEl.textContent = "";
+      return true;
+    }
+    if (val.length > 254 || !EMAIL_RE.test(val)) {
+      return setFieldState(emailInput, errEl, "Enter a valid full email address (e.g. name@university.edu).");
+    }
+    return setFieldState(emailInput, errEl, "");
+  }
+
+  function validatePassword() {
+    const val = passwordInput.value;
+    const errEl = document.getElementById("passwordError");
+    passwordCount.textContent = `${val.length} / 8`;
+    if (val.length !== 8) {
+      return setFieldState(
+        passwordInput,
+        errEl,
+        `Password must be exactly 8 characters long (currently ${val.length}/8).`
+      );
+    }
+    return setFieldState(passwordInput, errEl, "");
+  }
+
+  function updateBannerVisibility() {
+    const hasInvalid = form.querySelector(".is-invalid") !== null;
+    banner.classList.toggle("d-none", !hasInvalid);
+  }
+
+  usernameInput.addEventListener("input", () => { validateUsername(); updateBannerVisibility(); });
+  fullNameInput.addEventListener("input", () => { validateFullName(); updateBannerVisibility(); });
+  emailInput.addEventListener("input", () => { validateEmail(); updateBannerVisibility(); });
+  passwordInput.addEventListener("input", () => { validatePassword(); updateBannerVisibility(); });
+
+  usernameInput.addEventListener("blur", () => { validateUsername(); updateBannerVisibility(); });
+  fullNameInput.addEventListener("blur", () => { validateFullName(); updateBannerVisibility(); });
+  emailInput.addEventListener("blur", () => { validateEmail(); updateBannerVisibility(); });
+  passwordInput.addEventListener("blur", () => { validatePassword(); updateBannerVisibility(); });
+
+  toggleBtn.addEventListener("click", () => {
+    const show = passwordInput.type === "password";
+    passwordInput.type = show ? "text" : "password";
+    toggleIcon.className = show ? "bi bi-eye-slash" : "bi bi-eye";
+  });
+
+  form.addEventListener("submit", (e) => {
+    const ok = [
+      validateUsername(),
+      validateFullName(),
+      validateEmail(),
+      validatePassword(),
+    ].every(Boolean);
+
+    if (!ok) {
+      e.preventDefault();
+      updateBannerVisibility();
+      const firstBad = form.querySelector(".is-invalid");
+      if (firstBad) firstBad.focus();
+    }
+  });
+})();
+</script>
 {% endblock %}

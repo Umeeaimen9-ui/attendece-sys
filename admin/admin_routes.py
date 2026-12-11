@@ -3,7 +3,7 @@ from flask import Blueprint, render_template, request, redirect, session, flash,
 from werkzeug.security import generate_password_hash
 
 from database.db import query, execute
-from authentication.auth_service import create_user
+from authentication.auth_service import create_user, validate_user_input
 
 admin_bp = Blueprint("admin", __name__)
 
@@ -51,12 +51,33 @@ def users_list(role):
 def user_add(role):
     check_role(role)
     if request.method == "POST":
-        try:
-            username = request.form.get("username", "").strip()
-            password = request.form.get("password", "")
-            full_name = request.form.get("full_name", "").strip()
-            email = request.form.get("email", "").strip() or None
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        full_name = request.form.get("full_name", "").strip()
+        email = request.form.get("email", "").strip() or None
 
+        errors = validate_user_input(
+            username=username,
+            password=password,
+            full_name=full_name,
+            role=role,
+            email=email,
+            check_unique=True,
+        )
+        if errors:
+            flash("Invalid input, registration failed. Please fix the highlighted field(s).", "danger")
+            return render_template(
+                "admin/user_form.html",
+                role=role,
+                errors=errors,
+                form_data={
+                    "username": username,
+                    "full_name": full_name,
+                    "email": email or "",
+                },
+            )
+
+        try:
             create_user(
                 username=username,
                 password=password,
@@ -67,8 +88,18 @@ def user_add(role):
             flash(f"{role.capitalize()} '{full_name}' added successfully.", "success")
             return redirect(f"/admin/users/{role}")
         except ValueError as e:
-            flash(str(e), "danger")
-    return render_template("admin/user_form.html", role=role)
+            flash(f"Invalid input, registration failed: {e}", "danger")
+            return render_template(
+                "admin/user_form.html",
+                role=role,
+                errors=errors,
+                form_data={
+                    "username": username,
+                    "full_name": full_name,
+                    "email": email or "",
+                },
+            )
+    return render_template("admin/user_form.html", role=role, errors={}, form_data={})
 
 
 @admin_bp.route("/users/<int:user_id>/toggle", methods=["POST"])
@@ -88,9 +119,9 @@ def user_reset(user_id):
     user = query("SELECT * FROM users WHERE id = ?", (user_id,), one=True)
     if not user or user["role"] == "admin":
         abort(404)
-    new_pw = request.form.get("new_password", "").strip()
-    if len(new_pw) < 6:
-        flash("Password must be at least 6 characters long.", "danger")
+    new_pw = request.form.get("new_password", "")
+    if len(new_pw) != 8:
+        flash("Invalid input: Password must be exactly 8 characters long.", "danger")
     else:
         execute("UPDATE users SET password_hash = ? WHERE id = ?",
                 (generate_password_hash(new_pw), user_id))
